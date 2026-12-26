@@ -1,10 +1,10 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=b5f1d07e';
-import * as N from './screen-logic.js?v=b5f1d07e';
-import * as C from './closures.js?v=b5f1d07e';
-import { ICONS } from './labels.js?v=b5f1d07e';   // the same icons as on the map
-import { slider } from './slide.js?v=b5f1d07e';
+import * as Z from './logic.js?v=b613e0b3';
+import * as N from './screen-logic.js?v=b613e0b3';
+import * as C from './closures.js?v=b613e0b3';
+import { ICONS } from './labels.js?v=b613e0b3';   // the same icons as on the map
+import { slider } from './slide.js?v=b613e0b3';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -29,9 +29,11 @@ function icon(d, box = 16) {
 const saved = (key, where = 'localStorage') => { try { return JSON.parse(window[where].getItem(key)); } catch { return null; } };
 const save = (key, value, where = 'localStorage') => { try { window[where].setItem(key, JSON.stringify(value)); } catch { /* not remembered */ } };
 page.classList.toggle('big', saved('zone-big') === true);   // bigger letters (sizes in mobile.css). Set before the first list is drawn, so nothing jumps
-// The design (themes/). You pick it on the first screen or in the filter, and it's remembered. ?look=cockpit in the address does the same, for this time only.
+// The design (themes/). You pick it on the first screen or in the filter, and it's remembered. A link with ?look=cockpit does the same, see designs.html.
 const LOOKS = ['standard', 'cockpit', 'radar', 'neon', 'daylight'], DARK = ['cockpit', 'radar', 'neon'];   // these three are dark all day
-let look = [new URLSearchParams(location.search).get('look'), saved('zone-look')].find(x => LOOKS.includes(x)) ?? 'standard';
+const asked = new URLSearchParams(location.search).get('look');
+if (LOOKS.includes(asked)) save('zone-look', asked);
+let look = [asked, saved('zone-look')].find(x => LOOKS.includes(x)) ?? 'standard';
 function wear() {
   page.dataset.look = look;
   for (const b of $('looks').querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === look);
@@ -121,7 +123,7 @@ const loadPlaces = async () => {
   places = N.cleanPlaces(await r.json()); city?.setPlaces(places); draw();
 };
 async function openMap() {
-  const file = import('./map.js?v=b5f1d07e'); file.catch(() => {});
+  const file = import('./map.js?v=b613e0b3'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
   try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks); } catch { /* same as no map */ }
@@ -341,7 +343,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=b5f1d07e').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=b613e0b3').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };
