@@ -1,11 +1,11 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=38d3406d';
-import * as N from './screen-logic.js?v=38d3406d';
-import * as C from './closures.js?v=38d3406d';
-import { ICONS } from './labels.js?v=38d3406d';   // the same icons as on the map
-import { slider } from './slide.js?v=38d3406d';
-import { newest } from './fresh.js?v=38d3406d';
+import * as Z from './logic.js?v=8dd5d106';
+import * as N from './screen-logic.js?v=8dd5d106';
+import * as C from './closures.js?v=8dd5d106';
+import { ICONS } from './labels.js?v=8dd5d106';   // the same icons as on the map
+import { slider } from './slide.js?v=8dd5d106';
+import { newest } from './fresh.js?v=8dd5d106';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -110,7 +110,7 @@ const loadPlaces = async () => {
   places = N.cleanPlaces(await r.json()); city?.setPlaces(places); draw();
 };
 async function openMap() {
-  const file = import('./map.js?v=38d3406d'); file.catch(() => {});
+  const file = import('./map.js?v=8dd5d106'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
   try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks); } catch { /* same as no map */ }
@@ -332,7 +332,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=38d3406d').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=8dd5d106').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };

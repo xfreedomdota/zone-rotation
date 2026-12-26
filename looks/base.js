@@ -356,9 +356,16 @@ export class Town {
   // ---------------- Looks. A look is an object, see looks/plain.js: { id, name, opening, alive, masks, ink, map, programs, prepare, before, ground, draw } ----------------
   style = null; own = null; worn = new Map(); sheets = new Map(); pinned = null; me = [0, 0]; problem = null;
   wear(style, calm = false) { this.style = style; this.own = null; this.opened = calm ? -1e9 : performance.now(); this.map?.triggerRepaint(); }
+  // Starts making a look's programs and waits until the graphics card is done, while the picture goes on. After this, wear() doesn't freeze the phone.
+  begun = new Map();
+  begin(style) { if (!this.begun.has(style)) this.begun.set(style, Object.entries(style.programs ?? {}).map(([name, texts]) => [name, this.make(...texts)])); return this.begun.get(style); }
+  async getReady(style) {
+    const { gl } = this, ask = gl.getExtension('KHR_parallel_shader_compile'); if (!ask || this.worn.has(style)) return;
+    const all = this.begin(style); while (!gl.isContextLost() && !all.every(([, { p }]) => gl.getProgramParameter(p, ask.COMPLETION_STATUS_KHR))) await new Promise(ok => setTimeout(ok, 30));
+  }
   dress() {   // makes its programs, once
     const { style, gl } = this; let own = this.worn.get(style);
-    if (!own) { own = Object.fromEntries(Object.entries(style.programs ?? {}).map(([name, texts]) => { try { return [name, this.made(this.make(...texts))]; } catch (e) { throw new Error(`${style.id} ${name}: ${e.message}`); } })); this.own = own; style.prepare?.(this, gl); this.worn.set(style, own); this.opened = Math.max(this.opened, this.opened < 0 ? -1e9 : performance.now()); }
+    if (!own) { own = Object.fromEntries(this.begin(style).map(([name, made]) => { try { return [name, this.made(made)]; } catch (e) { throw new Error(`${style.id} ${name}: ${e.message}`); } })); this.own = own; style.prepare?.(this, gl); this.worn.set(style, own); this.opened = Math.max(this.opened, this.opened < 0 ? -1e9 : performance.now()); }
     this.own = own;
   }
   // This moment: open runs from 0 to 1 while the look opens, time in seconds since it began. pinned holds them still, for pictures.
@@ -407,6 +414,7 @@ export class Town {
   hide(list) { const { gl, data: { solids, rows } } = this; for (const s of list) solids[s * 8 + 5] |= 32768; if (this.solids) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.solids); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, rows, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, solids); } }
 
   onAdd(map, gl) {
+    this.worn.clear(); this.begun.clear(); this.sheets.clear(); this.own = null;   // after the phone took the graphics away, everything is made again
     this.map = map; this.gl = gl; this.v = null;   // v: set once the buildings are on the graphics chip
     // The drawing programs get ready in the background, while the file is still on its way.
     if (gl instanceof WebGL2RenderingContext) this.making = Object.entries({ wall: WALL, roof: ROOF, box: BOX, tree: TREE, shape: SHAPE, shapeShade: SHAPE_SHADE, wallShade: WALL_SHADE, roofShade: ROOF_SHADE, treeShade: TREE_SHADE, map: MAP, shapeMap: SHAPE_MAP, wood: WOOD, lay: LAY, beam: BEAM, ring: RING, rain: RAIN }).map(([name, texts]) => [name, this.make(...texts)]);
@@ -693,7 +701,7 @@ export class Town {
     });
     if (!seen.length) return;
     this.use(name, extra); gl.bindVertexArray(this.v.shapes);
-    const { u } = this.p[name];
+    const { u } = (this.style && this.own?.[name]) ?? this.p[name];   // the same program as in use()
     for (const f of seen) {
       gl.uniform4f(u.uMid, ...f.at, f.high, f.whole); if (u.uLook) gl.uniform4ui(u.uLook, f.kinds[0] | f.kinds[1] << 8, f.venue, 0, 0);
       gl.uniform1f(u.uDown, f.lead < 0 || f.whole === 1 ? 1 : this.sunk(f.lead ?? 0));
