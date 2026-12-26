@@ -1,10 +1,10 @@
 // The page with the 3D mock-ups. In the address: ?look=plain &night=1 or 0 &view=quay, marina, town, orchard or stadium
 // &still=1 nothing moves by itself &open=0.4 holds the opening moment there &time=12 holds the time &bare=1 no buttons (for pictures)
 // On a phone: tap a look at the bottom. At the top: your own location, another place, day or night.
-import { setupMap } from './map.js?v=24e17b55';
-import * as Z from './logic.js?v=24e17b55';
-import * as N from './screen-logic.js?v=24e17b55';
-import { newest } from '../fresh.js?v=24e17b55';
+import { setupMap } from './map.js?v=e8201ee6';
+import * as Z from './logic.js?v=e8201ee6';
+import * as N from './screen-logic.js?v=e8201ee6';
+import { newest } from '../fresh.js?v=e8201ee6';
 
 const LOOKS = { light: 'Hologram', wire: 'Wireframe', dots: 'Laser dots', heat: 'Heat camera', real: 'Photorealistic', plain: 'Standard' }, FILES = Object.keys(LOOKS).filter(k => ["camera", "light", "marina", "plain", "real", "wire"].includes(k));   // looks/<name>.js, in this order. One that isn't there yet is left out
 const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), page = document.documentElement, still = q.has('still') || q.has('open'), calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -54,7 +54,7 @@ for (const e of ['pointerdown', 'wheel']) $('map').addEventListener(e, () => can
 
 const update = () => newest(import.meta.url, '../version.txt'); update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
 const wanted = q.get('look');
-looks = (await Promise.all([...new Set([...(wanted ? [wanted] : []), ...FILES])].map(f => import(`./looks/${f}.js?v=24e17b55`).then(m => m.default).catch(e => { if (f === wanted) { mock.problem = e.message; $('say').textContent = e.message; } console.warn(`${f}: ${e.message}`); })))).filter(Boolean);
+looks = (await Promise.all([...new Set([...(wanted ? [wanted] : []), ...FILES])].map(f => import(`./looks/${f}.js?v=e8201ee6`).then(m => m.default).catch(e => { if (f === wanted) { mock.problem = e.message; $('say').textContent = e.message; } console.warn(`${f}: ${e.message}`); })))).filter(Boolean);
 await library();
 const [data, places] = await Promise.all([get('../data.json').then(Z.cleanData), get('../town/places.json').then(N.cleanPlaces)]);
 city = await setupMap($('map'), places, {});

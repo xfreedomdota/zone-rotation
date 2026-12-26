@@ -3,9 +3,9 @@
 //   before  who stands in front at every second pixel (sheet "whose"), for a building's own back edges
 //   ground  the net on the land, the net on the water, the shore and the rails of the roads, from marks the map leaves behind (see MARK)
 //   draw    boxes with their net > landmarks > own back edges > edges > trees > at night a small glow > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=24e17b55';
-import * as marina from './marina.js?v=24e17b55';
-import { OWN, RIBBON, OUT, numbers, pull, late, beams } from './light.js?v=24e17b55';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=e8201ee6';
+import * as marina from './marina.js?v=e8201ee6';
+import { OWN, RIBBON, OUT, numbers, pull, late, beams } from './light.js?v=e8201ee6';
 
 const INK = {   // the colours of the look, night and day
   night: { base: '#020507', gap: '#10191E', rail: '#F4FBFF', side: '#A9C3CE', land: '#14313D', water: '#123A5E', shore: '#3F86B5', edge: '#B9D3DE', mesh: '#3D6373', tree: '#2F7A5C', lit: '#FFF3D2' },
@@ -160,17 +160,17 @@ void main() {
 }`, `${GLSL} in vec2 vSpot; flat in float vFaint; uniform vec3 uTree; uniform float uNight, uPt; out vec4 color;
 void main() { float r = length(vSpot), w = max(length(vec2(dFdx(r), dFdy(r))), 1e-5), k = clamp(uPt * .3 + .5 - abs(1. - uPt * .3 * w - r) / w, 0., 1.) * mix(1., .35, smoothstep(.12, .4, w)) * vFaint; color = vec4(mix(mix(vec3(1.), uTree, k), uTree * k, uNight), 1.); }`];
 
-// At night bright lines have a small glow: the picture four times smaller, blurred, and added on top. White lines glow blue, coloured ones in their own colour.
+// At night bright lines have a small glow: the picture four times smaller, blurred, and added on top. White lines glow blue, coloured ones in their own colour. Yellow only a little and more orange, so the event keeps exactly its own yellow.
 const BRIGHT = [FULL, `${GLSL} in vec2 vAt; uniform sampler2D uUnder; uniform vec2 uPixel; out vec4 color; vec3 at(float x, float y) { return texture(uUnder, vAt + uPixel * vec2(x, y)).rgb; }
-void main() { vec3 c = (at(-1., -1.) + at(1., -1.) + at(-1., 1.) + at(1., 1.)) * .25; float most = max(c.r, max(c.g, c.b)), pure = 1. - min(c.r, min(c.g, c.b)) / max(most, .01); color = vec4(max(c - .07, 0.) * mix(vec3(.35, .72, 1.), vec3(1.), smoothstep(.15, .5, pure)), 1.); }`];
+void main() { vec3 c = (at(-1., -1.) + at(1., -1.) + at(-1., 1.) + at(1., 1.)) * .25; float most = max(c.r, max(c.g, c.b)), pure = smoothstep(.15, .5, 1. - min(c.r, min(c.g, c.b)) / max(most, .01)); color = vec4(max(c - .07, 0.) * mix(vec3(.35, .72, 1.), c.r > c.g && c.g > c.b ? vec3(.5, .2, 0.) : vec3(1.), pure), 1.); }`];
 const BLUR = [FULL, `${GLSL} in vec2 vAt; uniform sampler2D uSoft; uniform vec2 uStep; out vec4 color;
 void main() { color = texture(uSoft, vAt) * .227 + (texture(uSoft, vAt + uStep * 1.385) + texture(uSoft, vAt - uStep * 1.385)) * .316 + (texture(uSoft, vAt + uStep * 3.231) + texture(uSoft, vAt - uStep * 3.231)) * .07; }`];
 const GLOW = [FULL, `${GLSL} in vec2 vAt; uniform sampler2D uSoft; out vec4 color; void main() { color = vec4(texture(uSoft, vAt).rgb * .5, 0.); }`];
 function glow(town, gl, now, all) {
-  const w = now.w >> 2, h = now.h >> 2, under = town.sheet('under', now.w, now.h), a = town.sheet('soft', w, h), b = town.sheet('soft2', w, h); all.uSoft = ['uniform1i', 9];
-  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, under.t); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, now.w, now.h); gl.activeTexture(gl.TEXTURE0);
+  const w = now.w >> 2, h = now.h >> 2, a = town.sheet('soft', w, h), b = town.sheet('soft2', w, h); all.uSoft = ['uniform1i', 9];
+  gl.activeTexture(gl.TEXTURE5); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, now.w, now.h); gl.activeTexture(gl.TEXTURE0);
   town.onto(a); town.use('bright', all); town.full(); town.bind(9, a); town.onto(b); town.use('blur', { ...all, uStep: ['uniform2f', 1 / w, 0] }); town.full(); town.bind(9, b); town.onto(a); town.use('blur', { ...all, uStep: ['uniform2f', 0, 1 / h] }); town.full(); town.bind(9, a);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, now.w, now.h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); town.use('glow', all); town.full(); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, now.w, now.h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE_MINUS_DST_COLOR, gl.ONE); town.use('glow', all); town.full(); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
 }
 
 // ---------------- things worked out once ----------------
@@ -287,8 +287,8 @@ export default {
   ground(town) { town.mask(); town.use('ground', dyes(town)); town.full(); },
   draw(town, gl, now) {
     const all = dyes(town), dark = !!now.night, behind = { ...all, uBehind: ['uniform1f', 1], uPull: ['uniform1f', 0] };
-    town.bind(6, town.sheet('whose', now.w / 2, now.h / 2, true));
-    if (!dark) { const under = town.sheet('under', now.w, now.h); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, under.t); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, now.w, now.h); gl.activeTexture(gl.TEXTURE0); }   // the ground, to shine through
+    town.bind(6, town.sheet('whose', now.w / 2, now.h / 2, true)); town.bind(5, town.sheet('under', now.w, now.h));
+    if (!dark) { gl.activeTexture(gl.TEXTURE5); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, now.w, now.h); gl.activeTexture(gl.TEXTURE0); }   // the ground, to shine through
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('wall', all); walls(town, runs); gl.disable(gl.CULL_FACE);
     town.use('roof', all); roofs(town, runs); town.shapes('shape', all); marina.draw(town, 'sands', all);
     // Lines keep the brightest (night) or the darkest (day) of what's there, so nothing adds up where they cross.

@@ -1,5 +1,5 @@
 // An EXAMPLE look, to copy from. It shows every part a look can have, each as short as possible. Not one of the mock-ups.
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, LIGHT, FORM, FULL, COMMON, BEAM } from '../base.js?v=24e17b55';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, LIGHT, FORM, FULL, COMMON, BEAM } from '../base.js?v=e8201ee6';
 
 // Walls: every wall is one flat piece, drawn many times. aCorner.x runs from 0 to 1 along it, aCorner.y from foot (0) to top (1).
 const WALL = [`${GLSL}${HEIGHT}${SOLID}${GROUP}${EDGE}${PAINT}${LIGHT}

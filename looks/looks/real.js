@@ -1,9 +1,9 @@
 // REAL: the town as a drone's normal camera sees it. Everything is computed: no photos, no downloads.
 // How it works: before each picture the sun looks at the town once (a shadow map), at night the street lamps are drawn into a small light picture.
 // Then ground, walls, roofs, machines, landmarks and trees are shaded once, all with the same light, haze and film curve.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=24e17b55';
-import * as marina from './marina.js?v=24e17b55';
-import { HEAD, KIT, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=24e17b55';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=e8201ee6';
+import * as marina from './marina.js?v=e8201ee6';
+import { HEAD, KIT, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=e8201ee6';
 
 /* ---------- light, film and colours ---------- */
 
@@ -224,22 +224,22 @@ void main() {
   float soft_ = clamp(fwidth(m.r) * .5, .06, .22), side = smoothstep(.02, .24, m.r), road = smoothstep(.4 - soft_, .4 + soft_, m.r), main = smoothstep(.7, .8, m.r), high = main * (1. - smoothstep(.86, .95, m.r));
   c = mix(c, ${seen('#b3b0a7')} * (.8 + .34 * mid.g) * (.92 + .16 * fine.r), side);
   vec3 tar = mix(${seen('#6c6d6d')}, ${seen('#595b5d')}, main); tar = mix(tar, ${seen('#6b6d6e')}, high);
-  tar *= (.86 + .28 * mid.r) * mix(1., .84, smoothstep(.6, .66, mid.a) * .8) * mix(1., 1.13, smoothstep(.62, .7, slow.b * .3 + mid.g * .7)) * (.94 + .12 * fine.b);
+  tar *= (.86 + .28 * mid.r) * mix(1., .84, smoothstep(.52, .78, mid.a) * .8) * mix(1., 1.13, smoothstep(.62, .7, slow.b * .3 + mid.g * .7)) * (.94 + .12 * fine.b);
   c = mix(c, tar, road); float paint = m.b * road; c = mix(c, ${seen('#dcdcd6')} * (.8 + .3 * fine.g), paint);
   c = mix(c, dot(c, vec3(.3, .6, .1)) * vec3(.92, 1.03, .98), .6 * uNight);   // lamps take the yellow out of the grass
   // Light: sun and shadows, less sky between houses and under trees, lamps at night.
   float shut = .5 * (1. - exp(-near / 9.)) + .3 * (1. - exp(-wide / 34.)), trees = within(at) * smoothstep(.02, .42, textureLod(uWood, at / uTownSize, max(blur - 1., 1.6)).r) * (1. - road);
   float sun = uToSun.z * sunny(vec3(at, .15), 1.1) * (1. - .35 * trees); vec3 sky = SKY * (1. - shut) * (1. - .45 * trees);
   float lamp = texture(uPools, vAt).r;
-  vec3 l = c * mix(SUN * sun + sky, vec3(.075, .083, .098) * (1. - .6 * trees) + vec3(1., .985, .95) * (4.3 * lamp + .24 * side + .5 * smoothstep(1.5, 7., near) * (1. - garden) * (.4 + 1.2 * mid.r)), uNight);
+  vec3 l = c * mix(SUN * sun + sky, vec3(.075, .083, .098) * (1. - .6 * trees) + vec3(1., .985, .95) * (4.3 * lamp + .24 * side + .2 * smoothstep(1.5, 7., near) * (1. - garden) * (.4 + 1.2 * mid.r)), uNight);
   if (water > 0.) {
     vec3 eye = normalize(vec3((uEye3.xy - at) * .25, uEye3.z)); float wind = grain(vec2(p.x * .8 + p.y * .45, p.y * 2.1 - p.x * .9) / 640.).r;   // smooth and rough patches, as the wind makes them
-    vec2 wave = (grain(mat2(.8, .6, -.6, .8) * p / 113.).rg - .5) * .045 + (grain(mat2(.6, -.8, .8, .6) * p / 37.).gr - .5) * .06 * (1. - smoothstep(.7, 2.4, dot_)) + (grain(p / 9.7).gb - .5) * .13 * (1. - smoothstep(.1, .4, dot_)); wave *= .45 + 1.1 * wind;
+    vec2 swell = grain(mat2(.8, .6, -.6, .8) * p / 113.).rg - .5, ripple = (grain(p / 9.7).gb - .5) * (1. - smoothstep(.1, .45, dot_)), wave = swell * .04 + (grain(mat2(.6, -.8, .8, .6) * p / 37.).gr - .5) * .06 * (1. - smoothstep(.7, 2.4, dot_)) + ripple * .13; wave *= .45 + 1.1 * wind;
     vec3 n = normalize(vec3(wave, 1.)), back = reflect(-eye, n); float mirror = .035 + .965 * pow(1. - max(dot(eye, n), 0.), 5.);
-    vec4 houses = texture(uMirror, clamp(vAt + wave * mix(vec2(.8, 2.6), vec2(.12, 1.1), uNight), .002, .998)); houses.rgb *= houses.rgb * 4. * mix(1., 1. + 3. * smoothstep(.35, .7, grain(p / 17.).b * .5 + grain(p.yx / 41.).g * .5), uNight);   // the houses upside down
+    vec4 houses = texture(uMirror, clamp(vAt + ripple * vec2(.012, .07) + swell * vec2(.002, .012), .002, .998)); houses.rgb *= houses.rgb * 4. * mix(1., 1. + 3. * smoothstep(.35, .7, grain(p / 17.).b * .5 + grain(p.yx / 41.).g * .5), uNight);   // the houses upside down
     vec3 above = mix(mix(${glow('#b4c6d4')}, ${glow('#7fa3c0')}, smoothstep(.2, .9, back.z)), ${glow('#151b23')}, uNight);
-    vec3 deep = ${seen('#66807a')} * mix(SUN * (.35 + .65 * sun) * .6 + SKY * .5, vec3(.022, .027, .034), uNight) * (.84 + .3 * slow.r) * (1.06 - .14 * wind);
-    l = mix(l, deep + (above * (1. - houses.a) + houses.rgb) * min(mirror * mix(2.6, 5., uNight), 1.), water);
+    vec3 deep = ${seen('#66807a')} * mix(SUN * (.35 + .65 * sun) * .6 + SKY * .5, vec3(.022, .027, .034), uNight) * (.8 + .3 * slow.r) * (1.02 - .16 * wind) * (1. + .5 * (ripple.x + ripple.y));
+    l = mix(l, deep + (above * (1. - houses.a) + houses.rgb) * min(mirror * mix(3., 5., uNight), 1.), water);
   }
   color = vec4(film(haze(l, far, at)), 1.);
 }`];
@@ -358,7 +358,7 @@ function choose({ front, top, m2, kind, ridge, row }, r) {
   else if (front === 2) { f = pick([4, 4, 5, 6, 7, 4, 5], b); wall = pick([9, 2, 12, 3, 14, 10, 0, 9], a); }
   else if (front === 3) { f = pick([8, 8, 5, 4], b); wall = pick([2, 0, 3, 10, 12, 15], a); }
   else if (front === 4) { f = m2 > 700 ? 9 : 10; wall = pick([2, 10, 0, 3], a); }
-  else { f = 10; wall = pick([0, 2, 10, 3, 15], a); }
+  else { f = top > 13 ? pick([2, 5, 1, 7], b) : 10; wall = pick([0, 2, 10, 3, 15], a); }
   if (ridge) { roof = front === 0 || front === 1 ? (c > 0.12 ? TILES : SHEET) : SHEET; dye = roof === TILES ? pick([8, 9, 10, 8, 10, 9, 11, 6, 14], d) : pick([12, 13, 11, 1, 6], d); }
   else {
     roof = front === 4 || front === 3 && c > 0.72 ? pick([SHEET, 0, 1], b) : top > 45 ? pick([PLANT, 2, PLANT, 0], c) : m2 > 900 ? pick([2, PLANT, 0, 1, DECK, GARDEN], c) : pick([0, 1, 0, 2, 1, DECK, 0, GARDEN], c);

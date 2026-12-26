@@ -2,7 +2,7 @@
 // While your finger has it, it's exactly where your finger is. Let go and it goes the rest of the way by itself, and a finger can catch it on its way.
 // The arrow at its top does the same with one tap. On <html>: full = the map reaches under the list, held = a finger has the list, away = only its edge is left.
 // How that looks is in mobile.css. What the map does meanwhile is in map.js, see stretch().
-import { slidesOff } from './screen-logic.js?v=24e17b55';
+import { slidesOff } from './screen-logic.js?v=e8201ee6';
 
 const MS = 500, EASE = 'cubic-bezier(.32,.72,0,1)';   // the timing of an iPhone's own sheets
 const TAP = 10;                                       // a finger that moved less than this many pixels only wanted to tap
