@@ -6,8 +6,8 @@
 //   before  who stands in front at every pixel (sheet "who"), for the back edges
 //   ground  plate, grid, roads, water and the round rim, from marks the map leaves behind (see MARK)
 //   draw    the rim > copy of the ground > walls, roofs, landmarks, trees > back edges > roof lines > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=9baf62d1';
-import * as marina from './marina.js?v=9baf62d1';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=f2da1e28';
+import * as marina from './marina.js?v=f2da1e28';
 
 const INK = {   // the colours of the look, night and day
   night: { room: '#04070C', plate: '#0B1C28', grid: '#173746', skin: '#8FC7DA', line: '#D5F1FA', road: '#5C6B73', edge: '#DCEAF0', fast: '#47545C', lane: '#FFFFFF', water: '#04090F', shore: '#2C6A82', tree: '#5FAE97' },
@@ -222,13 +222,13 @@ void main() {
   color = vec4(c, 1.);
 }`];
 
-// A tree, sliced like everything else: a wide disc at the bottom, two smaller ones above. Every disc shows the ground and its own ring, so a tree in front hides the rings behind it. From the middle of the picture on only the top one is left.
+// A tree, sliced like everything else: a wide disc at the bottom, two smaller ones above. Every disc shows the ground and its own ring, so a tree in front hides the rings behind it. From the middle of the picture on only the top one is left, on every second tree, and at twice that distance there are none.
 const TREE = [`${GLSL}${HEIGHT}${RIM}
 layout(location=0) in vec3 aDisc; layout(location=2) in vec2 aAt; layout(location=3) in vec2 aLook; uniform vec2 uGrow; out vec2 vSpot; flat out vec3 vHow;
 const vec2 SIZE[3] = vec2[3](vec2(1., .7), vec2(.82, 1.3), vec2(.5, 1.8));   // how wide, how high
 void main() {
-  float far = (uMatrix * vec4(aAt, 0., 1.)).w, q = far / uFocus, r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, far)) * risen(aAt) * smoothstep(.45, .8, uOpen), less = smoothstep(.95, 1.15, q); int k = int(aDisc.z); if (r < .3 || k < 2 && less >= 1.) { ${OUT} }
-  vec2 disc = SIZE[k]; float wide = disc.x * (k < 2 ? 1. - less : mix(1., 1.6, less)); gl_Position = uMatrix * vec4(aAt + aDisc.xy * wide * r * 4., disc.y * r * (.86 + .3 * fract(aLook.y * .37)), 1.); vSpot = aDisc.xy; vHow = vec3(mix(1., .55, smoothstep(.9, 2.6, q)), k == 2 ? 1. : .7, 0.);
+  float far = (uMatrix * vec4(aAt, 0., 1.)).w, q = far / uFocus, r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, far)) * risen(aAt) * smoothstep(.45, .8, uOpen), less = smoothstep(.95, 1.15, q); int k = int(aDisc.z); if (fract(aLook.y * .618 + aLook.x * .031) < .5) r *= 1. - less; if (r < .3 || q > 2. || k < 2 && less >= 1.) { ${OUT} }
+  vec2 disc = SIZE[k]; float wide = disc.x * (k < 2 ? 1. - less : mix(1., 1.6, less)); gl_Position = uMatrix * vec4(aAt + aDisc.xy * wide * r * 4., disc.y * r * (.86 + .3 * fract(aLook.y * .37)), 1.); vSpot = aDisc.xy; vHow = vec3(1. - smoothstep(1., 2., q), k == 2 ? 1. : .7, 0.);
 }`, `${GLSL}${GLASS} in vec2 vSpot; flat in vec3 vHow; uniform vec3 uTree; out vec4 color;
 void main() {
   float r = length(vSpot), w = max(length(vec2(dFdx(r), dFdy(r))), 1e-4), l = (1. - r) / w; if (l < 0.) discard;
@@ -292,7 +292,11 @@ export function late(town, now) {
   if (hold !== held) { held = hold; setTimeout(() => { if (town.style === style) for (const [id, k] of [['area', 'fill-opacity'], ['area-edge', 'line-width'], ['arrows', 'icon-opacity']]) { if (hold) kept[id] = map.getPaintProperty(id, k); map.setPaintProperty(id, k, hold ? 0 : kept[id]); } }); }   // only what the map sets again by itself, in case another look goes on before this one is open
   return much;
 }
-export const beams = (town, much, extra) => { if (much) town.beam('beam', { ...extra, ...(much < 1 && { uStrong: ['uniform1f', 0.75 * much] }) }); };
+// The light over events. shown: how much of it is left at a place. Beyond the end of what a look shows, it would hang in the dark without a foot.
+export function beams(town, much, shown, extra) {
+  const all = town.beams; town.beams = all.map(b => ({ ...b, strong: b.strong * much * Math.min(1, Math.max(0, shown(...b.at))) })).filter(b => b.strong > 0.01); town.beam('beam', extra); town.beams = all;
+}
+export const until = (town, end) => (x, y) => (end - (town.m[3] * x + town.m[7] * y + town.m[15]) / town.reach) * 2;   // gone at so many times the distance to the middle of the picture
 // How many pixels one point has, and how many pixels wide a side street, a road and a highway are in the middle of the picture.
 export function points(town) { const { gl } = town, pt = gl.drawingBufferWidth / gl.canvas.clientWidth, px = 2 ** town.map.getZoom() / 78271.517 * pt; return { uPt: ['uniform1f', pt], uWide: ['uniform3f', 7.5 * px, 11 * px, 14 * px] }; }
 const dyes = town => { const c = INK[town.look.night ? 'night' : 'day'], all = { uRim: ['uniform3f', ...rim], uMe2: ['uniform2f', ...(town.me[0] ? town.me : town.at)], uUnder: ['uniform1i', 5], uWho: ['uniform1i', 6], uFocus2: ['uniform1f', town.focus], uReach: ['uniform1f', REACH], ...points(town) }; for (const [k, name] of Object.entries({ room: 'uRoom', plate: 'uPlate', grid: 'uGrid', skin: 'uSkin', line: 'uLine', road: 'uRoad', edge: 'uEdge2', fast: 'uFast', lane: 'uLane', water: 'uWater', shore: 'uShore', tree: 'uTree' })) all[name] = numbers(c[k]); return all; };
@@ -335,6 +339,6 @@ export default {
     gl.enable(gl.DEPTH_TEST); gl.blendEquation(dark ? gl.MAX : gl.MIN); gl.blendFunc(gl.ONE, gl.ONE);
     all.uPull = ['uniform1f', pull(town)]; town.use('crest', all); walls(town, runs); marina.lines(town, 'sandsLine', { ...all, uBehind: ['uniform1f', 0] });
     gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.depthMask(true);
-    beams(town, late(town, now));
+    beams(town, late(town, now), (x, y) => 10 - 10 * Math.hypot(x - rim[0], y - rim[1]) / rim[2]);
   },
 };

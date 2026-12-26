@@ -2,10 +2,10 @@
 // Every surface works out by itself where its points are: in rows, with the same number per finger's width near and far. Coming closer, new points grow in between the old ones.
 //   ground  loose points on the land, close ones on the roads, one row along the shore, from marks the map leaves behind (see MARK in light.js)
 //   draw    an empty gap around every building > walls, roofs, landmarks: a quiet tone that hides what's behind, with points on it > trees: clouds of points > rows of points: the big wheel, the edge of an event area > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, BEAM } from '../base.js?v=9baf62d1';
-import * as marina from './marina.js?v=9baf62d1';
-import { OWN, OUT, MARK, LEAVES, STREETS, numbers, points, pull, late, beams } from './light.js?v=9baf62d1';
-import { frames } from './wire.js?v=9baf62d1';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, BEAM } from '../base.js?v=f2da1e28';
+import * as marina from './marina.js?v=f2da1e28';
+import { OWN, OUT, MARK, LEAVES, STREETS, numbers, points, pull, late, beams, until } from './light.js?v=f2da1e28';
+import { frames } from './wire.js?v=f2da1e28';
 
 const INK = {   // the colours of the look, night and day. low, high: points near the ground and at the top of a tower. fest: the points on an event, and what's behind them
   night: { empty: '#05090C', wall: '#0B151A', roof: '#101D23', low: '#4F8794', high: '#F4FBFF', land: '#3F626D', road: '#9FB6BF', fast: '#C9D6DB', shore: '#5FB3CF', tree: '#5FA386', fest: '#FFC52E', festBack: '#3A2C06' },
@@ -226,6 +226,6 @@ export default {
     for (const [f, from, n] of mine.pipes) { const [x, y] = f.at, { m } = town, W = m[3] * x + m[7] * y + m[15]; if (W < -700 || W > town.reach * END) continue; town.use('string', { ...all, uMid: ['uniform4f', x, y, f.high, 1], uThick: ['uniform1f', all.uPt[1] * 1.6], uBead: all.uHigh }); strings(town, gl, mine.pipe, from, n); }
     if (edges.n) { town.use('string', { ...all, uMid: ['uniform4f', 0, 0, 1, 1], uThick: ['uniform1f', all.uPt[1] * 2.9], uBead: dark ? all.uFest : all.uFest }); strings(town, gl, mine.edges, 0, edges.n); }
     gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.depthMask(true);
-    beams(town, late(town, now), all);
+    beams(town, late(town, now), until(town, END - 0.4), all);
   },
 };

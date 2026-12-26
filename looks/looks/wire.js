@@ -3,9 +3,9 @@
 //   before  who stands in front at every second pixel (sheet "whose"), for a building's own back edges
 //   ground  the net on the land, the net on the water, the shore and the rails of the roads, from marks the map leaves behind (see MARK in light.js)
 //   draw    boxes with their net > landmarks > own back edges > edges > trees > at night a small glow > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=9baf62d1';
-import * as marina from './marina.js?v=9baf62d1';
-import { OWN, RIBBON, OUT, MARK, LEAVES, STREETS, numbers, points, pull, late, beams } from './light.js?v=9baf62d1';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=f2da1e28';
+import * as marina from './marina.js?v=f2da1e28';
+import { OWN, RIBBON, OUT, MARK, LEAVES, STREETS, numbers, points, pull, late, beams, until } from './light.js?v=f2da1e28';
 
 const INK = {   // the colours of the look, night and day
   night: { base: '#020507', gap: '#10191E', rail: '#F4FBFF', side: '#A9C3CE', land: '#14313D', water: '#123A5E', shore: '#3F86B5', edge: '#B9D3DE', mesh: '#3D6373', tree: '#2F7A5C', lit: '#FFF3D2' },
@@ -30,12 +30,12 @@ float net(vec2 g, float wide, float gap) {
 // What a wall or a roof looks like: the ground's colour with a thin net. By day the streets shine through it.
 const BOX = `
 uniform vec3 uBase, uMesh; uniform sampler2D uUnder; uniform float uNight, uPt, uOpen; flat in vec4 vOwn; out vec4 color;
-vec3 empty() { return uNight > .5 ? uBase : min(mix(uBase, texelFetch(uUnder, ivec2(gl_FragCoord.xy), 0).rgb, .45), uBase); }
+vec3 empty() { return uNight > .5 ? uBase : min(mix(uBase, texelFetch(uUnder, ivec2(gl_FragCoord.xy), 0).rgb, .13), uBase); }
 void main() {
   bool lit = vOwn.a > .95, place = vOwn.a > .7;   // place: something that's open now
-  float close = net(vNet.xy * 2., uPt * .5, uPt * 5.), thin = lines(vec3(vNet.xy, vNet.x + vNet.y), uPt * .4).x; vec3 c = empty();
-  c = place ? mix(c, vOwn.rgb, mix(.14, .85, close)) : mix(c, uMesh, thin * (1. - smoothstep(1., 1.7, vNet.z)) * smoothstep(.75, 1., uOpen));
-  color = vec4(lit ? vOwn.rgb : c, 1.);
+  float close = net(vNet.xy * 2., uPt * .5, uPt * 5.), away = smoothstep(.9, 1.6, vNet.z) * step(vNet.z, 8.), thin = mix(lines(vec3(vNet.xy, vNet.x + vNet.y), uPt * .4).x, .22, away) * (1. - smoothstep(2.2, 3.1, vNet.z)); vec3 c = empty();
+  c = place ? mix(c, vOwn.rgb, mix(.14, .85, close)) : mix(c, uMesh, thin * smoothstep(.75, 1., uOpen));
+  color = vec4(lit ? mix(vOwn.rgb, vec3(.29, .19, 0.), vNet.z > 8. ? 0. : .7 * net(vNet.xy * 2., uPt * .5, uPt * 6.)) : c, 1.);
 }`;
 
 // ---------------- the ground ----------------
@@ -79,7 +79,7 @@ layout(location=0) in uvec4 aCorner; layout(location=1) in uvec2 aFlat; out vec3
 void main() {
   Solid s = solid(aCorner.z); float down = sunk(s, aCorner.z) * risen(vec2(s.look.zw)); if (!shown(s) || down < .004) { ${OUT} }
   gl_Position = uMatrix * vec4(vec2(aCorner.xy), press(s.top + float(aCorner.w & 8191u) * .1) * down, 1.); vNet = vec3(vec2(aFlat) / 128., gl_Position.w / uFull); vOwn = own(s.look);
-}`, WALL[1]];
+}`, WALL[1].replace('mix(.14, .85, close)', 'mix(.1, .5, close)').replace(', .22, away)', ', .1, away)')];
 // The edges of a wall, three ribbons in one go: along the roof (0), up its first corner (1), along the foot (2).
 const INKED = `flat in uvec2 vWho; in float vOff; flat in float vWide; flat in vec4 vInk; uniform float uNight, uBehind; uniform sampler2D uWho; out vec4 color;
 void main() {
@@ -87,7 +87,7 @@ void main() {
   float a = clamp(vWide * .5 + .5 - abs(vOff), 0., 1.) * vInk.a; color = vec4(mix(mix(vec3(1.), vInk.rgb, a), vInk.rgb * a, uNight), 1.);
 }`;
 const EDGES = [`${GLSL}${HEIGHT}${SOLID}${GROUP}${EDGE}${PAINT}${OWN}${RISE}${NET}${RIBBON}
-uniform vec3 uEdgeInk, uLitInk; uniform float uBehind, uNight, uMetre; flat out uvec2 vWho;   // uMetre: how many pixels a metre is, at distance 1
+uniform vec3 uEdgeInk, uLitInk; uniform float uBehind, uNight, uMetre, uOnly; flat out uvec2 vWho; uniform float uDark;   // uMetre: how many pixels a metre is, at distance 1
 void main() {
   int part = gl_VertexID >> 2; Solid s = solid(aFrom.z); if (!wall(s)) { ${OUT} }
   float down = sunk(s, aFrom.z) * risen(vec2(s.look.zw)), foot = press(s.foot) * down, high = press(s.top) * down; vec2 a = vec2(aFrom.xy), b = vec2(aTo.xy);
@@ -99,7 +99,7 @@ void main() {
   if (part == 1) strong *= smoothstep(2., 7., (high - foot) * uMetre / p.w);
   if (uBehind > .5) strong *= lit ? 0. : mix(.5, .25, uNight) * (1. - smoothstep(${CAGE - 0.3}, ${CAGE}, far));
   vInk = vec4(lit ? uLitInk : place || (it.a > 0. && (part == 0 || it.a < .4)) ? it.rgb : uEdgeInk, strong);   // condos only have their colour on the roof line
-  if (strong < .02 || !ribbon(p, q, vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1), uPt * (part == 0 ? 1. : .6) * (place ? 1.5 : 1.) * mix(1., .75, smoothstep(.9, 2.2, far)))) { ${OUT} }
+  if (strong < .02 || (uOnly > .5) != (lit && uDark > .5) || !ribbon(p, q, vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1), uPt * (part == 0 ? 1. : .6) * (place ? 1.5 : 1.) * mix(1., .75, smoothstep(.9, 2.2, far)))) { ${OUT} }
   vWho = s.look.zw;
 }`, `${GLSL}${INKED}`];
 
@@ -117,13 +117,13 @@ const WHO_SANDS = [`${GLSL}${HEIGHT}${marina.SANDS}${RISE} void main() { vec3 p 
 const SHAPE = [`${GLSL}${HEIGHT}${FORM}${PAINT}${OWN}${RISE} uniform uvec4 uLook; out vec3 vNet; flat out vec4 vOwn;
 void main() { vec3 p = form(); gl_Position = uMatrix * vec4(uMid.xy + p.xy * 4., p.z * risen(uMid.xy), 1.); vNet = vec3(.5, .5, 9.); vOwn = own(uLook); if (vOwn.a > .7 && vOwn.a < .95) vOwn.a = .36; }`, WALL[1]];
 const FRAME = [`${GLSL}${HEIGHT}${PAINT}${OWN}${RISE}${RIBBON}
-layout(location=1) in ivec4 aOne; layout(location=2) in ivec4 aTwo; uniform vec4 uMid; uniform float uDown, uBehind, uNight; uniform uvec4 uLook; uniform vec3 uEdgeInk, uLitInk; flat out uvec2 vWho;   // aOne.w: how sharp this edge is
+layout(location=1) in ivec4 aOne; layout(location=2) in ivec4 aTwo; uniform vec4 uMid; uniform float uDown, uBehind, uNight, uOnly, uDark; uniform uvec4 uLook; uniform vec3 uEdgeInk, uLitInk; flat out uvec2 vWho;   // aOne.w: how sharp this edge is
 vec4 at(vec3 p) { float all = press(uMid.z) / uMid.z; p = uMid.w == 1. ? p * all : vec3(p.xy, (uMid.w > 1. ? p.z * all : press(p.z)) * uDown); return uMatrix * vec4(uMid.xy + p.xy * 4., p.z * risen(uMid.xy), 1.); }
 void main() {
   vec4 p = at(vec3(aOne.xyz) * .05), q = at(vec3(aTwo.xyz) * .05), it = own(uLook); float far = p.w / uFull, keen = float(aOne.w) / 255., size = length((q.xy / q.w - p.xy / p.w) / uPixel * .5);
   float strong = mix(.5, .95, keen) * smoothstep(2., 8., size) * mix(1., .45, smoothstep(.8, 2.4, far)) * (1. - smoothstep(${END - 0.7}, ${END - 0.1}, far)) * smoothstep(.2, .6, uOpen); bool lit = it.a > .95; if (uBehind > .5) strong *= lit ? 0. : mix(.4, .25, uNight);
   vInk = vec4(lit ? uLitInk : it.a > 0. ? it.rgb : uEdgeInk, strong); vWho = uvec2(65535u);
-  if (strong < .02 || !ribbon(p, q, vec2(gl_VertexID & 1, gl_VertexID >> 1), uPt * mix(.5, .8, keen))) { ${OUT} }
+  if (strong < .02 || (uOnly > .5) != (lit && uDark > .5) || !ribbon(p, q, vec2(gl_VertexID & 1, gl_VertexID >> 1), uPt * mix(.5, .8, keen))) { ${OUT} }
 }`, EDGES[1]];
 const SANDS = [`${GLSL}${HEIGHT}${marina.SANDS}${PAINT}${OWN}${RISE} out vec3 vNet; flat out vec4 vOwn;
 void main() { vec3 p = sands(); gl_Position = uMatrix * vec4(uMid.xy + p.xy * 4., p.z * risen(uMid.xy), 1.); vNet = vec3(aSpot.xy / 8., gl_Position.w / uFull); vOwn = own(uLook); }`, WALL[1]];
@@ -148,7 +148,7 @@ const RING = [`${GLSL}${HEIGHT}${RISE}
 layout(location=2) in vec2 aAt; layout(location=3) in vec2 aLook; uniform vec2 uGrow, uTrees; out vec2 vSpot; flat out float vFaint;
 void main() {
   float far = (uMatrix * vec4(aAt, 0., 1.)).w / uFull, r = aLook.x * .05 * uGrow.x * smoothstep(.5, .9, uOpen) * (1. - smoothstep(${END - 1.1}, ${END - 0.8}, far)); if (far < uTrees.x || far >= uTrees.y || r < .3) { ${OUT} }
-  vSpot = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; gl_Position = uMatrix * vec4(aAt + vSpot * r * 4., r * (.86 + .3 * fract(aLook.y * .37)), 1.); vFaint = mix(1., .4, smoothstep(.7, 2., far));
+  vSpot = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; gl_Position = uMatrix * vec4(aAt + vSpot * r * 4., r * (.86 + .3 * fract(aLook.y * .37)), 1.); vFaint = 1. - smoothstep(1., 2., far); if (fract(aLook.y * .618 + aLook.x * .031) < .5) { ${OUT} }
 }`, `${GLSL} in vec2 vSpot; flat in float vFaint; uniform vec3 uTree; uniform float uNight, uPt; out vec4 color;
 void main() { float r = length(vSpot), w = max(length(vec2(dFdx(r), dFdy(r))), 1e-5), k = clamp(uPt * .3 + .5 - abs(1. - uPt * .3 * w - r) / w, 0., 1.) * mix(1., .35, smoothstep(.12, .4, w)) * vFaint; color = vec4(mix(mix(vec3(1.), uTree, k), uTree * k, uNight), 1.); }`];
 
@@ -248,7 +248,7 @@ function frame(town, all) {
 // The numbers every program of this look may need.
 function dyes(town) {
   const c = INK[town.look.night ? 'night' : 'day'], { gl, m } = town;
-  const all = { uFull: ['uniform1f', town.reach], ...points(town), uMetre: ['uniform1f', Math.hypot(m[0], m[4]) * 2 * gl.drawingBufferWidth], uUnder: ['uniform1i', 5], uWho: ['uniform1i', 6], uPull: ['uniform1f', pull(town)], uBehind: ['uniform1f', 0] };
+  const all = { uFull: ['uniform1f', town.reach], ...points(town), uMetre: ['uniform1f', Math.hypot(m[0], m[4]) * 2 * gl.drawingBufferWidth], uUnder: ['uniform1i', 5], uWho: ['uniform1i', 6], uPull: ['uniform1f', pull(town)], uBehind: ['uniform1f', 0], uOnly: ['uniform1f', 0], uDark: ['uniform1f', town.look.night ? 1 : 0] };
   for (const [k, name] of Object.entries({ base: 'uBase', gap: 'uGap', rail: 'uRail', side: 'uSide', land: 'uLand', water: 'uWater', shore: 'uShore', edge: 'uEdgeInk', mesh: 'uMesh', tree: 'uTree', lit: 'uLitInk' })) all[name] = numbers(c[k]); return all;
 }
 
@@ -291,8 +291,8 @@ export default {
     gl.disable(gl.DEPTH_TEST); town.use('edges', behind); walls(town, cages, 3); frame(town, behind); marina.lines(town, 'sandsLine', behind);
     gl.enable(gl.DEPTH_TEST); town.use('edges', all); walls(town, close, 3); walls(town, further, 1); frame(town, all); marina.lines(town, 'sandsLine', all);
     if (woods.length) { trees(town, all, true); trees(town, all, false); }
-    gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.depthMask(true);
+    if (dark) { const own = { ...all, uOnly: ['uniform1f', 1], uNight: ['uniform1f', 0], uLitInk: numbers('#3A2600') }; gl.blendEquation(gl.MIN); town.use('edges', own); walls(town, close, 3); walls(town, further, 1); frame(town, own); } gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.depthMask(true);
     if (dark) glow(town, gl, now, all);
-    beams(town, late(town, now));
+    beams(town, late(town, now), until(town, 3.1));
   },
 };
