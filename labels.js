@@ -1,6 +1,6 @@
 // Names on the map, drawn on a clear sheet over it. Every place gets a label with its type's icon and colour.
 // Names never cover each other: the most important go first, and what doesn't fit shows only its icon.
-import { saysNumber } from './screen-logic.js?v=fe02721a';
+import { saysNumber } from './screen-logic.js?v=4463406f';
 
 export const ICONS = {   // drawn in a 16 by 16 box
   event: 'M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z', club: 'M6 2v8.3A2.8 2.8 0 1 0 8 13V5l5-1.200V1z', bar: 'M2 2h12L9 8v5h3v2H4v-2h3V8z',
@@ -342,7 +342,11 @@ export class Labels {
     if (!(ahead > 0 && mx > left && my > 0 && mx < w - right && my < h - bottom)) return;
     const L = left + 36, T = 20, R = w - right - 36, B = h - bottom - 34;
     const free = (x, y) => x >= L && x <= R && y >= T && y <= B && !this.chips.some(k => Math.abs(k.x - x) < 72 && Math.abs(k.y - y) < 28) && !this.buttons.some(b => x + 34 > b.x && x - 34 < b.x + b.w && y + 14 > b.y && y - 14 < b.y + b.h);
-    for (const it of [...one.values()].filter(it => this.outside.has(it.place)).sort((a, b) => b.on - a.on || a.min - b.min).slice(0, 3)) {
+    const way = it => Math.atan2(it.y - this.me.y, it.x - this.me.x), show = [];
+    for (const it of [...one.values()].filter(it => this.outside.has(it.place)).sort((a, b) => b.on - a.on || a.min - b.min)) {
+      if (!show.some(s => Math.abs(s.min - it.min) < 2 && Math.cos(way(s) - way(it)) > 0.98)) show.push(it);   // two in the same direction, just as far away, like two clubs in one building: one arrow is enough
+    }
+    for (const it of show.slice(0, 3)) {
       const dx = it.x - this.me.x, dy = it.y - this.me.y, a = dx * Math.cos(turn) + dy * Math.sin(turn), b = (-dx * Math.sin(turn) + dy * Math.cos(turn)) * Math.cos(p), size = Math.hypot(a, b) || 1, ux = a / size, uy = b / size;
       const k = Math.min(ux > 0 ? (R - mx) / ux : ux < 0 ? (L - mx) / ux : 1e9, uy > 0 ? (B - my) / uy : uy < 0 ? (T - my) / uy : 1e9);
       const x = Math.min(R, Math.max(L, mx + ux * k)), y = Math.min(B, Math.max(T, my + uy * k)), side = x <= L + 1 || x >= R - 1;
