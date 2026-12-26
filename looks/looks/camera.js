@@ -1,6 +1,6 @@
 // What REAL and HEAT share: one table with a character for every building, the shadows of the sun as a real shadow map,
 // street lamps along the real roads, and pictures that are made once at the start (walls, roofs, tree tops, grain). Nothing is downloaded.
-import { GLSL } from '../base.js?v=0c02dfd8';
+import { GLSL } from '../base.js?v=bc3cce64';
 
 export const HEAD = `${GLSL}precision highp sampler2DArray; precision highp sampler2DShadow;\n`;
 export const dice = (a, b = 0) => { let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x51f15e, 0xc2b2ae35); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; x = Math.imul(x, 0x297a2d39); x ^= x >>> 15; return (x >>> 0) / 4294967296; };
@@ -40,17 +40,22 @@ export function grain(gl) {
   for (let i = 0; i < S * S; i++) { data[i * 4] = byte((a[i] - 0.5) * 420 + 128); data[i * 4 + 1] = byte((b[i] - 0.5) * 400 + 128); data[i * 4 + 2] = c[i] * 255; data[i * 4 + 3] = byte((d[i] - 0.5) * 420 + 128); }
   return layers(gl, S, 1, data);
 }
-// Four tree tops, seen from the side and a bit from above: which way the leaves face (red, green), how deep between them (blue), and where there are any (alpha).
+// Four tree tops, seen from the side and a bit from above, each made of 150 small lumps: which way the leaves face (red, green), how deep between them (blue), and where there are any (alpha).
 export function crowns(gl) {
-  const S = 128, N = 4, data = new Uint8Array(S * S * N * 4), rough = hills(S, 16, 3, 91), fine = hills(S, 32, 2, 92), byte = v => Math.min(255, Math.max(0, v));
+  const S = 128, N = 4, data = new Uint8Array(S * S * N * 4), rough = hills(S, 16, 3, 91), fine = hills(S, 32, 2, 92), byte = v => Math.min(255, Math.max(0, v)), spot = i => (i + 0.5) / S * 2 - 1, dot = v => Math.min(S - 1, Math.max(0, Math.round((v + 1) / 2 * S - 0.5)));
   for (let l = 0; l < N; l++) {
-    const flat = [0.74, 0.84, 0.66, 0.8][l], lumps = Array.from({ length: 34 }, (_, i) => { const a = i * 2.39996 + l, r = Math.sqrt((i + 0.5) / 34) * 0.74, x = Math.cos(a) * r, y = Math.sin(a) * r * flat; return [x + (dice(i, l * 9) - 0.5) * 0.16, y + (dice(i, l * 9 + 1) - 0.5) * 0.14 - 0.02, 0.62 * Math.sqrt(1 - r * r) + (dice(i, l * 9 + 2) - 0.5) * 0.16, 0.17 + 0.11 * dice(i, l * 9 + 3)]; });
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const i = y * S + x, u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1, wob = (rough[i] - 0.5) * 0.16, leaf = fine[i] - 0.5; let top = -9, nx = 0, ny = 0;
-      for (const [X, Y, Z, R] of lumps) { const dx = u - X, dy = v - Y, q = R * R * (1 + wob * 5) - dx * dx - dy * dy; if (q <= 0) continue; const z = Z + Math.sqrt(q); if (z > top) { top = z; nx = dx / R; ny = dy / R; } }
-      const on = top > -9, k = (l * S * S + i) * 4;
-      data[k] = byte((nx * 0.62 + u * 0.55 + leaf * 0.5) * 110 + 128); data[k + 1] = byte((ny * 0.62 + v / flat * 0.45 + leaf * 0.4) * 110 + 128);
-      data[k + 2] = on ? byte(255 * (0.42 + 0.5 * top + 0.55 * leaf)) : 90; data[k + 3] = on ? 255 : 0;
+    const flat = [0.74, 0.84, 0.66, 0.8][l], top = new Float32Array(S * S).fill(-9), nx = new Float32Array(S * S), ny = new Float32Array(S * S);
+    for (let i = 0; i < 150; i++) {
+      const a = i * 2.39996 + l, r = Math.sqrt((i + 0.5) / 150) * 0.84, X = Math.cos(a) * r + (dice(i, l * 9) - 0.5) * 0.14, Y = Math.sin(a) * r * flat + (dice(i, l * 9 + 1) - 0.5) * 0.14 - 0.02, Z = 0.62 * Math.sqrt(1 - r * r) + (dice(i, l * 9 + 2) - 0.5) * 0.16, R = 0.05 + 0.1 * dice(i, l * 9 + 3) ** 1.5, reach = R * 1.2;
+      for (let y = dot(Y - reach), y1 = dot(Y + reach); y <= y1; y++) for (let x = dot(X - reach), x1 = dot(X + reach); x <= x1; x++) {
+        const k = y * S + x, dx = spot(x) - X, dy = spot(y) - Y, q = R * R * (1 + (rough[k] - 0.5) * 0.8) - dx * dx - dy * dy; if (q <= 0) continue;
+        const z = Z + Math.sqrt(q); if (z > top[k]) { top[k] = z; nx[k] = dx / R; ny[k] = dy / R; }
+      }
+    }
+    for (let i = 0; i < S * S; i++) {
+      const on = top[i] > -9, leaf = (fine[i] - 0.5) * 1.7, k = (l * S * S + i) * 4;
+      data[k] = byte((nx[i] * 0.62 + spot(i % S) * 0.55 + leaf * 0.5) * 110 + 128); data[k + 1] = byte((ny[i] * 0.62 + spot(i / S | 0) / flat * 0.45 + leaf * 0.4) * 110 + 128);
+      data[k + 2] = on ? byte(255 * (0.42 + 0.5 * top[i] + 0.55 * leaf)) : 90; data[k + 3] = on ? 255 : 0;
     }
   }
   return layers(gl, S, N, data, false);
@@ -74,12 +79,12 @@ export function characters(town, gl, choose) {
   gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); return t;
 }
 export const KIT = 'uniform usampler2D uKit; uvec4 kit(uint id) { return texelFetch(uKit, ivec2(id & 255u, id >> 8), 0); }\n';
-// The colour of a place that's open now, and how strongly it shows: 0 = plain or closed, about .5 = open, .85 = an event. Below 0 = a condo: those only get their colour on the roof line.
+// The colour of a place that's open now, and how strongly it shows: 0 = plain, closed or just a sight, about .5 = open, .85 = an event. Below 0 = a condo: those only get their colour on the roof line.
 export const PLACE = `uniform sampler2D uKinds; uniform vec4 uEvent; uniform float uLit[24];
 vec4 place(uvec4 look) {
   if (uLit[look.y & 255u] > 0.) return vec4(uEvent.rgb, .85);
   vec4 a = texelFetch(uKinds, ivec2(look.x & 255u, 0), 0); if (a.a == 0.) a = texelFetch(uKinds, ivec2(look.x >> 8, 0), 0);
-  return vec4(a.rgb, abs(a.a - .5) < .03 ? -1. : a.a * .6);
+  return vec4(a.rgb, abs(a.a - .5) < .03 ? -1. : a.a < .45 ? 0. : a.a * .6);
 }\n`;
 
 /* ---------- drawing ---------- */

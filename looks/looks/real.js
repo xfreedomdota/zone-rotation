@@ -1,9 +1,9 @@
 // REAL: the town as a drone's normal camera sees it. Everything is computed: no photos, no downloads.
 // How it works: before each picture the sun looks at the town once (a shadow map), at night the street lamps are drawn into a small light picture.
 // Then ground, walls, roofs, machines, landmarks and trees are shaded once, all with the same light, haze and film curve.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=0c02dfd8';
-import * as marina from './marina.js?v=0c02dfd8';
-import { HEAD, KIT, MARKS, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=0c02dfd8';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=bc3cce64';
+import * as marina from './marina.js?v=bc3cce64';
+import { HEAD, KIT, MARKS, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=bc3cce64';
 
 /* ---------- light, film and colours ---------- */
 
@@ -19,16 +19,19 @@ const ROOFS = ['#b4b0a6', '#a2a19c', '#5f6061', '#8b857b', '#7d8a7b', '#6d8a76',
 
 const CAMERA = `
 const vec3 SUN = ${v3(SUN)}, SKY = ${v3(SKY)};
-uniform vec4 uFar; uniform float uOpen, uNight; uniform vec2 uMe;
+uniform vec4 uFar; uniform float uOpen, uNight; uniform vec2 uFrom;
 vec3 film(vec3 x) { x *= 1.3; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); return mix(vec3(.022, .026, .032), vec3(.975, .97, .955), pow(clamp(x, 0., 1.), vec3(1. / 2.2))); }
 vec3 mist() { return mix(${glow('#c6d2db')}, ${glow('#222a34')}, uNight); }
-float unseen(vec2 at) { if (uOpen >= 1.) return 0.; float r = length(at - uMe) * .25, edge = uOpen * uOpen * 5200.; return smoothstep(edge * .45 - 60., edge + 20., r) * (1. - smoothstep(.85, 1., uOpen)); }   // at the opening the haze clears from the driver outwards
+float unseen(vec2 at) { if (uOpen >= 1.) return 0.; float r = length(at - uFrom) * .25, edge = uOpen * uOpen * 5200.; return smoothstep(edge * .45 - 60., edge + 20., r) * (1. - smoothstep(.85, 1., uOpen)); }   // at the opening the haze clears from the driver outwards, or from the middle of the picture if the driver isn't in it
 // The air between you and it: a little from the middle of the picture on, everything at the far end.
 vec3 haze(vec3 c, float d, vec2 at) {
   float k = 1. - (1. - .42 * (1. - exp(-pow(d / (uFocus * 3.1), 2.2)))) * (1. - smoothstep(uFar.x * 1.6, uFar.z * .96, d));
   return mix(c, mist(), max(k, unseen(at)));
 }
-vec3 tinted(vec3 c, vec4 place) { place.a = max(place.a, 0.); float l = dot(c, vec3(.3, .6, .1)); return mix(mix(c, vec3(l), min(place.a * 2., 1.)), pow(place.rgb, vec3(2.2)) * (.075 + 2.25 * min(l, .3)), place.a); }   // the colour of an open place lies over it like a film: windows and stains stay\n`;
+vec3 tinted(vec3 c, vec4 place) {   // the colour of an open place lies over it like a thin film: material, windows and stains stay
+  float a = max(place.a, 0.), l = dot(c, vec3(.3, .6, .1)), grey = min(a * 2., .8); a *= mix(a > .8 ? .8 : .42, .3, uNight);
+  return mix(mix(c, vec3(l), grey), pow(place.rgb, vec3(2.2)) * (.075 + 2.25 * min(l, .3)), a);
+}\n`;
 const GRAIN = 'uniform sampler2DArray uGrain; vec4 grain(vec2 at) { return texture(uGrain, vec3(at, 0.)); }\n';
 // The light of the street lamps on this spot of the ground, as a picture of what's on screen.
 const STREET = `uniform sampler2D uPools;
@@ -49,7 +52,7 @@ void main() {
   float down = sunk(s, aFrom.z), foot = press(s.foot) * down, high = press(s.top) * down, rim = (vKit.w & 1u) > 0u ? 0. : uRim * min(1.1, (high - foot) * .12);   // rows: 0 the foot, 1 the top of a low wall around the roof, 2 its inner edge, 3 the roof
   float z = row < .5 ? foot : row < 2.5 ? high + rim : high; vec2 at = mix(a, b, x) - (row > 1.5 ? vOut * 1.4 : vec2(0.));
   gl_Position = uMatrix * vec4(at, z, 1.); gl_Position.z -= gl_Position.w * high * 2e-6;   // where two walls lie in one plane, the higher house wins, or they'd flicker
-  bool blind = (aFrom.w & 8192u) > 0u; uint kind = blind ? 10u : vKit.x & 15u; vec2 bay = KINDS[kind].xy;
+  bool blind = (aFrom.w & 8192u) > 0u && high - foot < 22.; uint kind = blind ? 10u : vKit.x & 15u; vec2 bay = KINDS[kind].xy;
   vAt = vec3(at, z); vAlong = vec2(x * metres, metres); vMore = vec3(z, high + rim - z, gl_Position.w); vPart = vec3(row, blind ? 1. : 0., down); vPlace = place(s.look);
   vTile = vec2(x * max(1., floor(metres / bay.x + .35)), z / bay.y);   // whole windows only, none cut at a corner
   vStreet = uNight > 0. ? street(uMatrix * vec4(at + vOut * 22., 0., 1.)) : 0.;
@@ -61,10 +64,12 @@ const vec3 GLASS[4] = vec3[](vec3(.75, .95, 1.1), vec3(.8, 1.05, .95), vec3(1.05
 void main() {
   float own = float(vKit.w >> 1) / 127., z = vMore.x, up = vMore.y; uint kind = vPart.y > .5 ? 10u : vKit.x & 15u; vec4 k = KINDS[kind];
   vec3 n = vPart.x > 2.5 ? vec3(-vOut, 0.) : vPart.x > 1.5 ? vec3(0., 0., 1.) : vec3(vOut, 0.); vec2 along = vec2(-vOut.y, vOut.x);
-  // Its front, or the shops and columns on street level.
-  vec2 uv = vTile * .125 + floor(vec2(own * 61., fract(own * 13.7) * 8.)) * .125, dx = dFdx(uv), dy = dFdy(uv); float layer = float(kind), base = kind == 1u || kind == 2u && own > .5 ? 3.6 : 4.6;
+  // Its front, or the shops and columns on street level. Every floor of every eight windows takes another piece of the picture, so nothing repeats.
+  vec2 dx = dFdx(vTile) * .125, dy = dFdy(vTile) * .125, w0 = fwidth(vTile), uv = vTile * .125 + floor(vec2(own * 61., fract(own * 13.7) * 8.)) * .125; float start = uv.x, small = max(w0.x, w0.y);
+  float other = fract(sin(dot(vec2(floor(vTile.x * .125), floor(vTile.y)) + own * 53., vec2(12.9898, 78.233))) * 43758.5453); if (small < .7) uv = vec2(start + floor(other * 2.) * .5, (fract(vTile.y) + floor(fract(other * 97.) * 8.)) * .125);
+  float layer = float(kind), base = kind == 1u || kind == 2u && own > .5 ? 3.6 : 4.6;
   bool low = z < base && kind != 10u && kind != 9u && !(kind == 2u && own < .3) && vMore.x + up > 9.;
-  if (low) { layer = kind == 1u || kind == 2u ? ${OPEN}. : ${SHOP}.; uv = vec2(uv.x, (z / base + floor(own * 8.)) * .125); }
+  if (low) { layer = kind == 1u || kind == 2u ? ${OPEN}. : ${SHOP}.; uv = vec2(start, (z / base + floor(own * 8.)) * .125); }
   vec4 t = textureGrad(uFronts, vec3(uv, layer), dx, dy); if (vPart.x > 1.5 || up < 1.05) t = vec4(.54, 0., 0., 0.);
   vec3 toSun = vec3(dot(uToSun.xy, along), uToSun.z, dot(n, uToSun)); float deep = low ? 1.6 : k.z, sun = max(toSun.z, 0.);
   if (sun > 0.) {
@@ -75,9 +80,9 @@ void main() {
   vec2 w = vec2(vAlong.x + own * 340., z); vec4 g = grain(w / vec2(23., 41.)), streak = grain(vec2(w.x / 9., w.y / 170. + own));
   vec3 c = WALLS[vKit.x >> 4] * (t.r * 2.) * (.93 + .16 * own) * (.86 + .28 * g.r) * mix(1., .7 + .6 * streak.b, .3 * (1. - own));
   float shut = clamp((min(hood(vAt.xy + vOut * 60., 2.8), 60.) * vPart.z - z) / 45., 0., 1.), corner = 1. - exp(-z / 3.2), open = (1. - .5 * shut) * (.55 + .45 * corner) * (1. - .55 * t.b);
-  vec4 film_ = vPlace; bool line = film_.a < 0. || film_.a > .4; film_.a = max(film_.a, 0.); vec3 dye = pow(film_.rgb, vec3(2.2)) * .55; c = tinted(c, film_);
-  vec3 ambient = mix(SKY * (n.z > .5 ? 1. : .56) + vec3(.27, .25, .22) * (1. - .7 * shut), vec3(.055, .061, .076), uNight);
-  vec3 lamps = vec3(1., .985, .95) * vStreet * 1.5 * exp(-max(z - 5., 0.) / 7.) * uNight;
+  vec4 film_ = vPlace; bool line = film_.a != 0.; film_.a = max(film_.a, 0.); vec3 dye = pow(film_.rgb, vec3(2.2)) * .55; c = tinted(c, film_);
+  vec3 ambient = mix(SKY * (n.z > .5 ? 1. : .56) + vec3(.27, .25, .22) * (1. - .7 * shut), vec3(.066, .075, .094), uNight);
+  vec3 lamps = vec3(1., .985, .95) * vStreet * 1.5 * exp(-max(z - 5., 0.) / 7.) * uNight * (vPart.x > 1.5 ? .1 : 1.);   // street lamps shine from below, so not on top of a low wall
   vec3 lit = c * (SUN * sun * (1. - uNight) + ambient * open + lamps * (1. - .6 * t.b));
   // Glass mirrors the street and the houses across, seldom the sky, so it's mostly dark.
   vec3 eye = normalize(vec3((uEye3.xy - vAt.xy) * .25, uEye3.z - z)), back = reflect(-eye, n); float facing = max(dot(eye, n), 0.), clear = k.w + (1. - k.w) * pow(1. - facing, 5.);
@@ -86,10 +91,13 @@ void main() {
   vec3 across = mix(vec3(.07, .078, .07), mix(vec3(.2, .2, .2), vec3(.44, .42, .38), smoothstep(.4, .7, wavy)), hit) * (1. - uNight) + vec3(.012) * uNight;
   vec3 tint = GLASS[vKit.w >> 1 & 3u], pane = tint * (.012 + .05 * t.r) * (1. - .985 * uNight) + across * clear * (.7 + .8 * t.r) * tint;
   pane = mix(pane, dye * (.35 + .35 * (1. - uNight)), film_.a * .6);
-  vec3 lamp = mix(vec3(.92, .97, 1.), vec3(1., .97, .92), fract(own * 5.3)) * t.a * t.a * 1.25 * uNight;
-  c = mix(lit, pane, t.g) + lamp + dye * film_.a * uNight * (.16 + 1.1 * exp(-up / 5.)) * (.3 + 1.35 * t.r) * (1. - .6 * t.b) * (.75 + .5 * g.r);   // at night an open place is lit in its own colour, from the edge of its roof
+  // Rooms at night: some cool, some warm, brighter towards the ceiling. An open place is lit in its own colour: a line of light along the roof and a floodlight every eight metres at its foot, nothing in between.
+  float even = smoothstep(.35, .8, small); vec3 lamp = mix(vec3(.8, .94, 1.12), vec3(1.12, .96, .78), mix(step(.55, fract(other * 131. + floor(vTile.x) * .618034)), .45, even)) * t.a * t.a * (low ? 1.25 : .65 + 1.25 * mix(fract(vTile.y), .5, even)) * uNight;
+  float spots = mix(pow(.5 + .5 * cos(vAlong.x * .785), 4.), .27, smoothstep(1.5, 4., fwidth(vAlong.x)));
+  c = mix(lit, pane, t.g) + lamp + dye * film_.a * uNight * step(vPart.x, 2.5) * (.03 + 1.1 * exp(-up / 1.3) + 1.9 * exp(-z / 4.5) * (.18 + .82 * spots)) * (.3 + 1.35 * t.r) * (1. - .8 * t.g) * (1. - .6 * t.b) * (.75 + .5 * g.r);
   c = haze(c, vMore.z, vAt.xy);
-  float rim = line ? vPart.x > 1.5 ? 1. : 1. - smoothstep(.55, .75 + fwidth(up), up) : 0.;   // an open place has a clean rim of its own colour around the roof
+  float tall_ = fwidth(up), band = clamp(2.5 * tall_, .12, .7), rim = !line || vPart.x > 2.5 ? 0. : vPart.x > 1.5 ? smoothstep(.12, .35, .125 * (fwidth(vAt.x) + fwidth(vAt.y))) : 1. - smoothstep(band, band + tall_, up);   // an open place has a clean rim of its own colour around the roof, as thick as the picture needs
+  if (vPlace.a < 0.) rim *= mix(.75, .4, uNight);   // condos only whisper
   color = vec4(mix(film(c), film_.rgb, rim * (1. - .8 * smoothstep(uFar.x, uFar.y, vMore.z)) * (1. - unseen(vAt.xy))), 1.);
 }`];
 
@@ -139,21 +147,22 @@ void main() {
 }`];
 // Landmarks with their own shape.
 const SHAPE = [`${HEAD}${HEIGHT}${FORM}${PLACE}
-layout(location=1) in vec4 aFace; layout(location=2) in uint aStuff; uniform uvec4 uLook; out vec4 vAt; out vec3 vFace; out vec2 vGrid; flat out uint vStuff; flat out vec4 vPlace;
-void main() { vec3 p = form(); vec2 at = uMid.xy + p.xy * 4.; gl_Position = uMatrix * vec4(at, p.z, 1.); vAt = vec4(at, p.z, gl_Position.w); vFace = aFace.xyz; vGrid = vec2(float(aAt.w), float(aAt.z)) * .05; vStuff = aStuff; vPlace = place(uLook); }`, `${HEAD}${HEIGHT}${CAMERA}${SHADOW}${GRAIN}
-in vec4 vAt; in vec3 vFace; in vec2 vGrid; flat in uint vStuff; flat in vec4 vPlace; uniform vec3 uEye3; out vec4 color;
+layout(location=1) in vec4 aFace; layout(location=2) in uint aStuff; uniform uvec4 uLook; out vec4 vAt; out vec3 vFace; out vec2 vGrid; flat out uint vStuff; flat out vec4 vPlace; flat out float vRods;
+void main() { vec3 p = form(); vec2 at = uMid.xy + p.xy * 4.; gl_Position = uMatrix * vec4(at, p.z, 1.); vAt = vec4(at, p.z, gl_Position.w); vFace = aFace.xyz; vGrid = vec2(float(aAt.w), float(aAt.z)) * .05; vStuff = aStuff; vPlace = place(uLook); vRods = uMid.z == 50. && aStuff == 4u ? 1. : 0.; }`, `${HEAD}${HEIGHT}${CAMERA}${SHADOW}${GRAIN}
+in vec4 vAt; in vec3 vFace; in vec2 vGrid; flat in uint vStuff; flat in vec4 vPlace; flat in float vRods; uniform vec3 uEye3; out vec4 color;
 void main() {
   vec3 n = normalize(vFace), eye = normalize(vec3((uEye3.xy - vAt.xy) * .25, uEye3.z - vAt.z)); if (dot(n, eye) < 0.) n = -n;
   vec2 g = vGrid / vec2(vStuff == 6u ? 5.5 : 3., vStuff == 6u ? 5. : 3.5), w = max(fwidth(g), 1e-4), r = (1. - smoothstep(vec2(.06), vec2(.06) + w * 1.5, abs(fract(g - .5) - .5))) * (1. - smoothstep(.2, .6, w)); float seam = max(r.x, r.y);
   vec3 c = ${seen('#c9c7c0')}; float glass = 0.;
   if (vStuff == 0u) c = ${seen('#b9b4a8')}; else if (vStuff == 2u) { c = ${seen('#4d5a60')}; glass = 1.; } else if (vStuff == 3u) c = ${seen('#6a6b6b')}; else if (vStuff == 5u) c = ${seen('#4f6632')};
   else if (vStuff == 6u) { c = mix(${seen('#5c6a70')}, ${seen('#d2d2cc')}, seam); glass = 1. - seam; } else if (vStuff == 7u) c = ${seen('#c3c4c1')} * (1. - .22 * r.y);
+  float rod = 1.; if (vRods > 0.) { float q = vGrid.x / 1.3, e = fwidth(q); rod = mix(1. - smoothstep(.12, .12 + e * 1.5, abs(fract(q) - .5) * .9), .45, smoothstep(.25, .7, e)); c *= mix(.3, 1.15, rod); }   // the tops of the Supertrees are made of thin steel rods
   c *= .88 + .24 * grain(vAt.xy * .25 / 29. + vAt.z / 47.).r; c = tinted(c, vPlace);
   float sun = max(dot(n, uToSun), 0.), corner = 1. - .4 * exp(-vAt.z / 3.); if (sun > 0.) sun *= sunny(vAt.xyz + n * vec3(6., 6., 1.6), 1.5);
   vec3 sky = mix(vec3(.17, .16, .14), SKY, .5 + .5 * n.z), back = reflect(-eye, n);
-  vec3 l = c * (SUN * sun * (1. - uNight) + mix(sky, vec3(.02, .024, .032) + vec3(.1) * exp(-vAt.z / 9.), uNight) * corner);
+  vec3 l = c * (SUN * sun * (1. - uNight) + mix(sky, vec3(.026, .031, .042) + vec3(.2, .205, .21) * exp(-vAt.z / 14.), uNight) * corner);
   l = mix(l, mix(vec3(.05, .055, .055), mist(), smoothstep(-.05, .5, back.z)) * mix(1., .5, uNight) * (.15 + .5 * pow(1. - max(dot(eye, n), 0.), 3.)) + l * .55, glass * .75);
-  if (vStuff == 4u) l += vec3(.9, .95, 1.) * .5 * uNight; else l += vec3(.9, .95, 1.) * .035 * uNight * (vStuff == 2u || vStuff == 6u ? 2.5 : 1.);
+  if (vStuff == 4u) l += vec3(.9, .95, 1.) * mix(.5, .02 + .2 * rod, vRods) * uNight; else l += vec3(.9, .95, 1.) * .035 * uNight * (vStuff == 2u || vStuff == 6u ? 2.5 : 1.);
   color = vec4(film(haze(l, vAt.w, vAt.xy)), 1.);
 }`];
 
@@ -163,10 +172,12 @@ void main() { vec3 p = sands(); vec2 at = uMid.xy + p.xy * 4.; gl_Position = uMa
 in vec4 vAt; in vec3 vFace, vSpot; flat in vec4 vPlace; flat in float vTop; in float vStreet; uniform sampler2DArray uFronts; uniform vec3 uEye3; out vec4 color;
 void main() {
   vec3 n = normalize(vFace), eye = normalize(vec3((uEye3.xy - vAt.xy) * .25, uEye3.z - vAt.z)); if (dot(n, eye) < 0.) n = -n; float part = floor(vSpot.z + .5); vec2 m = vSpot.xy; vec4 g = grain(m / 19.);
-  vec4 t = texture(uFronts, vec3(m / vec2(24., 28.), 7.)), none = vec4(.5, 0., 0., 0.); vec3 c = ${seen('#d3d2cc')};
+  vec4 t = texture(uFronts, vec3(m / vec2(24., 28.), 7.)), none = vec4(.5, 0., 0., 0.); vec3 c = ${seen('#d3d2cc')}; float warm = .5;
   if (part == 1.) {   // white floors with plants on their edge, dark balconies between them
     float f = fract(m.y / 4.4), w = fwidth(m.y / 4.4), far = smoothstep(.25, .6, w), slab = mix(smoothstep(-w, w, f) * (1. - smoothstep(.3 - w, .3 + w, f)), .3, far), leaf = mix(smoothstep(.3 - w, .3 + w, f) * (1. - smoothstep(.5 - w, .5 + w, f)), .2, far) * smoothstep(.35, .55, grain(vec2(m.x / 150., floor(m.y / 4.4) * .137)).g);
-    t = vec4(.5, .55 * (1. - slab - leaf), .75 * (1. - slab), step(.8, fract(sin(dot(floor(m / vec2(4., 4.4)), vec2(12.9, 78.2))) * 4375.5)) * (1. - slab) * (1. - far) * .5 + far * .15); c = mix(${seen('#6b6f6f')}, c, slab); c = mix(c, ${seen('#5b7a3c')}, leaf);
+    float room = fract(sin(dot(floor(m / vec2(4., 4.4)), vec2(12.9, 78.2))) * 4375.5), much = fract(room * 71.7), side = fract(m.x / 4.), shut = .3 + .65 * fract(room * 391.);   // rooms at night, with their curtains half shut
+    t = vec4(.5, .55 * (1. - slab - leaf), .75 * (1. - slab), mix(step(.68, room) * (.2 + .75 * much * much) * (.6 + .5 * f) * smoothstep(.04, .1, side) * (1. - smoothstep(shut, shut + .06, side)) * (1. - slab), .14, far)); warm = step(.5, fract(room * 97.));
+    c = mix(${seen('#6b6f6f')}, c, slab); c = mix(c, ${seen('#5b7a3c')}, leaf);
   }
   else if (part == 2.) { t = none; c = ${seen('#c3c2bc')} * (.88 + .2 * g.r) * (1. - .3 * smoothstep(3.5, 4., abs(mod(m.x, 12.) - 6.)) * step(1., abs(mod(m.x, 12.) - 6.))); }
   else if (part == 4.) { vec2 q = m / vec2(8., 4.), w = fwidth(q), l = (1. - smoothstep(vec2(.025), vec2(.025) + w * 1.5, abs(fract(q - .5) - .5))) * (1. - smoothstep(.2, .5, w)); t = none; c *= (1. - .28 * max(l.x, l.y)) * (.9 + .2 * g.r); }   // the hull: metal plates
@@ -178,7 +189,7 @@ void main() {
   vec3 back = reflect(-eye, n); float mirror = .16 + .84 * pow(1. - max(dot(eye, n), 0.), 5.);
   vec3 pane = vec3(.02, .024, .028) * (1. - .8 * uNight) + mix(vec3(.13, .14, .14), ${glow('#a9bccb')}, smoothstep(-.1, .4, back.z)) * mirror * (.7 + .8 * t.r) * (1. - .93 * uNight); l = mix(l, mix(pane, dye * mix(.7, .3, uNight), film_.a * .6), t.g);
   if (part == 6.) l = mix(${seen('#3f8f98')} * (SUN * sun + SKY) + ${glow('#b4c6d4')} * mirror * .5, vec3(.05, .19, .21), uNight);
-  l += uNight * (vec3(.95, .97, 1.) * t.a * t.a * 1.3 + dye * film_.a * (part == 4. ? .8 : part == 5. ? .45 : .2 + .7 * exp(-(1. - vAt.z / vTop) * 7.) + .35 * exp(-vAt.z / 9.)) * (.25 + 3. * tone));
+  l += uNight * (mix(vec3(.8, .94, 1.12), vec3(1.12, .96, .78), warm) * t.a * t.a * 1.3 + dye * film_.a * (part == 4. ? .5 : part == 5. ? .3 : .06 + .5 * exp(-(1. - vAt.z / vTop) * 10.) + 1.3 * exp(-vAt.z / 8.) * (.18 + .82 * pow(.5 + .5 * cos(m.x * .785), 4.))) * (.25 + 3. * tone));
   float rim = part == 4. && vPlace.a > .4 ? smoothstep(vTop - 1.5, vTop - 1., vAt.z) : 0.;
   color = vec4(mix(film(haze(l, vAt.w, vAt.xy)), film_.rgb, rim * (1. - unseen(vAt.xy))), 1.);
 }`];
@@ -190,7 +201,7 @@ const TREE = [`${HEAD}${HEIGHT}${SHADOW}${STREET}
 layout(location=2) in vec2 aAt; layout(location=3) in vec2 aLook; uniform vec3 uRight, uUp; uniform vec2 uGrow; uniform float uNight; out vec3 vUv; out vec4 vAt; out vec3 vLit; flat out vec4 vOwn;
 void main() {
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float far = (uMatrix * vec4(aAt, 0., 1.)).w, r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, far)); vec4 own = fract(aLook.y * vec4(.173, .37, .71, .113) + aLook.x * .031);
-  r *= mod(aLook.y, 2.) < .5 ? .9 : 1.24; float h = r * (.95 + .35 * own.y); vec3 p = (uRight * q.x * (own.z > .5 ? 1. : -1.) + uUp * q.y) * r * 1.12;
+  r *= (mod(aLook.y, 2.) < .5 ? .9 : 1.24) * (.8 + own.y * own.y); float h = r * (.95 + .35 * own.y); vec3 p = (uRight * q.x * (own.z > .5 ? 1. : -1.) + uUp * q.y) * r * 1.12;
   vAt = vec4(aAt + p.xy * 4., max(h + p.z, .1), 0.); gl_Position = uMatrix * vec4(vAt.xyz, 1.); vAt.w = gl_Position.w; vUv = vec3(q.x * .5 + .5, q.y * .5 + .5, floor(own.w * 4.)); vOwn = own; vOwn.w = own.z > .5 ? 1. : -1.;
   vec3 top = vec3(aAt, h + r * .9); vLit = vec3(sunny(top + vec3(uRight.xy * q.x * r * 2., q.y * r * .25), 2.), uNight > 0. ? street(uMatrix * vec4(aAt + p.xy * 5.5, 0., 1.)) : 0., r > .05 ? 1. : 0.);
 }`, `${HEAD}${HEIGHT}${CAMERA}
@@ -201,7 +212,7 @@ void main() {
   vec3 c = mix(mix(${seen('#3a5429')}, ${seen('#6f7a3a')}, vOwn.x * vOwn.x), ${seen('#4f6a3c')}, .5 * vOwn.y) * (.3 + 1.05 * t.b) * (.62 + .76 * grain(vUv.xy * .9 + vOwn.xy * 7.).b);
   c = mix(c, dot(c, vec3(.3, .6, .1)) * vec3(.88, 1.06, .96), .6 * uNight);
   float sun = clamp(dot(n, uToSun) * .85 + .15, 0., 1.) * vLit.x, open = (.35 + .65 * clamp(n.z * .6 + .5, 0., 1.)) * (.45 + .75 * t.b);
-  c *= SUN * 1.25 * sun * (1. - uNight) + mix(SKY * open, vec3(.15, .19, .18) * open + vec3(.9, 1., .98) * vLit.y * 3.4 * clamp(1. - n.z, .25, 1.), uNight);
+  c *= SUN * 1.25 * sun * (1. - uNight) + mix(SKY * open, vec3(.25, .3, .3) * open + vec3(.9, 1., .98) * vLit.y * 3.4 * clamp(1. - n.z, .25, 1.), uNight);
   color = vec4(film(haze(c, vAt.w, vAt.xy)), a);
 }`];
 
@@ -220,28 +231,32 @@ void main() {
   vec3 lawn = mix(${seen('#5a6a37')}, ${seen('#798048')}, smoothstep(.25, .8, slow.r * .6 + mid.g * .4)) * (.86 + .28 * fine.r) * (.8 + .4 * mix(mid.b, fine.b, .55)), c = ${seen('#a39f96')} * (.8 + .2 * slow.r + .22 * mid.g) * (.93 + .14 * fine.b);
   lawn = mix(lawn, ${seen('#9a8b69')} * (.85 + .3 * fine.g), smoothstep(.76, .86, slow.g * .55 + mid.r * .45) * .8);   // worn, dry spots
   c = mix(c, lawn, garden);
-  float calm = 1. - smoothstep(.02, .08, fwidth(m.g)), green = smoothstep(mix(.08, .27, calm), mix(.2, .33, calm), m.g), sand = smoothstep(.1, .2, m.g) * (1. - green) * calm, wood = smoothstep(.46, .56, m.g) * calm, water = smoothstep(.7, .95, m.g);
-  c = mix(c, ${seen('#c9b894')} * (.88 + .24 * mid.r), sand); c = mix(c, lawn, green); c = mix(c, ${seen('#4b5530')} * (.7 + .6 * mid.r), wood);
+  vec2 stray = (mid.rg - .5) * 7. + (fine.gr - .5) * 3.; float leafy = texture(uMask, vAt + dFdx(vAt) * stray.x / max(length(dFdx(at)) * .25, .05) + dFdy(vAt) * stray.y / max(length(dFdy(at)) * .25, .05)).g;   // the edge of a wood wanders a few metres
+  float calm = 1. - smoothstep(.02, .08, fwidth(m.g)), green = smoothstep(mix(.08, .27, calm), mix(.2, .33, calm), m.g), sand = smoothstep(.1, .2, min(m.g, leafy)) * (1. - green) * calm * step(max(m.g, leafy), .3), wood = smoothstep(.44, .58, leafy) * (1. - smoothstep(.66, .8, leafy)) * (1. - smoothstep(.02, .2, m.r)), water = smoothstep(.7, .95, m.g);
+  c = mix(c, ${seen('#c9b894')} * (.88 + .24 * mid.r), sand); c = mix(c, lawn, green); c = mix(c, ${seen('#343c22')} * (.7 + .6 * mid.r), wood);
   float soft_ = clamp(fwidth(m.r) * .5, .06, .22), side = smoothstep(.02, .24, m.r), road = smoothstep(.4 - soft_, .4 + soft_, m.r), main = smoothstep(.7, .8, m.r), high = main * (1. - smoothstep(.86, .95, m.r));
   c = mix(c, ${seen('#b3b0a7')} * (.8 + .34 * mid.g) * (.92 + .16 * fine.r), side);
   vec3 tar = mix(${seen('#6c6d6d')}, ${seen('#595b5d')}, main); tar = mix(tar, ${seen('#6b6d6e')}, high);
   tar *= (.86 + .28 * mid.r) * mix(1., .84, smoothstep(.52, .78, mid.a) * .8) * mix(1., 1.13, smoothstep(.62, .7, slow.b * .3 + mid.g * .7)) * (.94 + .12 * fine.b);
+  vec2 ox = dFdx(vAt) * min(6. / max(length(dFdx(at)), .01), 14.), oy = dFdy(vAt) * min(6. / max(length(dFdy(at)), .01), 14.); vec4 shore = vec4(texture(uMask, vAt + ox).g, texture(uMask, vAt - ox).g, texture(uMask, vAt + oy).g, texture(uMask, vAt - oy).g);
+  float wettest = smoothstep(.7, .95, max(max(shore.x, shore.y), max(shore.z, shore.w))), driest = smoothstep(.7, .95, min(min(shore.x, shore.y), min(shore.z, shore.w))); c = mix(c, ${seen('#bdb8ab')} * (.85 + .3 * fine.r), wettest * (1. - water) * (1. - road));   // a bank of stone, a metre and a half wide
   c = mix(c, tar, road); float paint = m.b * road; c = mix(c, ${seen('#dcdcd6')} * (.8 + .3 * fine.g), paint);
   c = mix(c, dot(c, vec3(.3, .6, .1)) * vec3(.92, 1.03, .98), .6 * uNight);   // lamps take the yellow out of the grass
   // Light: sun and shadows, less sky between houses and under trees, lamps at night.
   float shut = .5 * (1. - exp(-near / 9.)) + .3 * (1. - exp(-wide / 34.)), trees = within(at) * smoothstep(.02, .42, textureLod(uWood, at / uTownSize, max(blur - 1., 1.6)).r) * (1. - road);
-  float sun = uToSun.z * sunny(vec3(at, .15), 1.1) * (1. - .35 * trees); vec3 sky = SKY * (1. - shut) * (1. - .45 * trees);
+  float sun = uToSun.z * sunny(vec3(at, .15), 1.1) * (1. - .7 * trees); vec3 sky = SKY * (1. - shut) * (1. - .6 * trees);
   float lamp = texture(uPools, vAt).r;
   vec3 l = c * mix(SUN * sun + sky, vec3(.075, .083, .098) * (1. - .6 * trees) + vec3(1., .985, .95) * (4.3 * lamp + .24 * side + .2 * smoothstep(1.5, 7., near) * (1. - garden) * (.4 + 1.2 * mid.r)), uNight);
   if (water > 0.) {
     vec3 eye = normalize(vec3((uEye3.xy - at) * .25, uEye3.z)); float wind = grain(vec2(p.x * .8 + p.y * .45, p.y * 2.1 - p.x * .9) / 640.).r;   // smooth and rough patches, as the wind makes them
     vec2 swell = grain(mat2(.8, .6, -.6, .8) * p / 113.).rg - .5, ripple = (grain(p / 9.7).gb - .5) * (1. - smoothstep(.1, .45, dot_)), wave = swell * .04 + (grain(mat2(.6, -.8, .8, .6) * p / 37.).gr - .5) * .06 * (1. - smoothstep(.7, 2.4, dot_)) + ripple * .13; wave *= .45 + 1.1 * wind;
     vec3 n = normalize(vec3(wave, 1.)), back = reflect(-eye, n); float mirror = .035 + .965 * pow(1. - max(dot(eye, n), 0.), 5.);
-    vec4 houses = texture(uMirror, clamp(vAt + ripple * vec2(.012, .07) + swell * vec2(.002, .012), .002, .998)); houses.rgb *= houses.rgb * 4. * mix(1., 1. + 3. * smoothstep(.35, .7, grain(p / 17.).b * .5 + grain(p.yx / 41.).g * .5), uNight);   // the houses upside down
+    vec4 houses = texture(uMirror, clamp(vAt + ripple * vec2(.012, .07) + swell * vec2(.002, .012), .002, .998)); houses.rgb *= houses.rgb * 4. * mix(1., .6 + 1.8 * smoothstep(.35, .7, grain(p / 17.).b * .5 + grain(p.yx / 41.).g * .5), uNight);   // the houses upside down
     vec3 above = mix(mix(${glow('#b4c6d4')}, ${glow('#7fa3c0')}, smoothstep(.2, .9, back.z)), ${glow('#151b23')}, uNight);
     vec3 deep = ${seen('#66807a')} * mix(SUN * (.35 + .65 * sun) * .6 + SKY * .5, vec3(.022, .027, .034), uNight) * (.8 + .3 * slow.r) * (1.02 - .16 * wind) * (1. + .5 * (ripple.x + ripple.y));
-    l = mix(l, deep + (above * (1. - houses.a) + houses.rgb) * min(mirror * mix(3., 5., uNight), 1.), water);
+    l = mix(l, deep + (above * (1. - houses.a) + houses.rgb) * min(mirror * mix(3., 5., uNight), mix(1., .7, uNight)), water);
   }
+  l *= 1. - .6 * water * (1. - driest);   // the foot of the bank
   color = vec4(film(haze(l, far, at)), 1.);
 }`];
 
@@ -265,19 +280,19 @@ const CAST_SHAPE = [`${HEAD}${HEIGHT}${FORM}${INTO} void main() { vec3 p = form(
 const CAST_SANDS = [`${HEAD}${HEIGHT}${marina.SANDS}${INTO} void main() { vec3 p = sands(); gl_Position = uSunView * vec4(uMid.xy + p.xy * 4., p.z, 1.); }`, NOTHING];
 const CAST_TREE = [`${HEAD}${HEIGHT}${INTO} layout(location=2) in vec2 aAt; layout(location=3) in vec2 aLook; uniform vec2 uGrow;
 void main() {   // a flat leafy disc with nine uneven corners
-  float r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, (uMatrix * vec4(aAt, 0., 1.)).w)) * (mod(aLook.y, 2.) < .5 ? .9 : 1.24), i = float(gl_VertexID), a = (i - 1.) * .785398, own = fract(aLook.y * .37 + aLook.x * .031);
+  float r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, (uMatrix * vec4(aAt, 0., 1.)).w)) * (mod(aLook.y, 2.) < .5 ? .9 : 1.24), i = float(gl_VertexID), a = (i - 1.) * .785398, own = fract(aLook.y * .37 + aLook.x * .031); r *= .8 + own * own;
   vec2 q = gl_VertexID == 0 ? vec2(0.) : vec2(cos(a), sin(a)) * (.82 + .26 * fract(sin(aLook.y * 12.9 + mod(i - 1., 8.) * 78.2) * 437.5)); gl_Position = uSunView * vec4(aAt + q * r * 4., r * (.95 + .35 * own), 1.);
 }`, NOTHING];
 // What the water mirrors: walls and lamps upside down, in a small picture that's smeared out downwards, as waves do it.
 const MIRROR = [`${HEAD}${HEIGHT}${SOLID}${GROUP}${EDGE}${KIT}${PLACE}
-uniform vec3 uToSun; uniform float uNight; flat out vec3 vTone; flat out float vOwn; out float vAlong;
+uniform vec3 uToSun; uniform float uNight; flat out vec3 vTone; flat out vec2 vOwn; out float vAlong;
 ${list('WALLS', WALLS)}void main() {
   Solid s = solid(aFrom.z); if (!wall(s)) { gl_Position = vec4(2., 2., 2., 1.); return; } vec2 a = vec2(aFrom.xy), b = vec2(aTo.xy), along = b - a; float x = float(gl_VertexID & 1), down = sunk(s, aFrom.z); uvec4 k = kit(aFrom.z);
-  gl_Position = uMatrix * vec4(mix(a, b, x), -press(gl_VertexID > 1 ? s.top : s.foot) * down, 1.); vAlong = x * length(along) * .05; vOwn = float(k.w >> 1) / 127.;
+  gl_Position = uMatrix * vec4(mix(a, b, x), -press(gl_VertexID > 1 ? s.top : s.foot) * down, 1.); vAlong = x * length(along) * .05; vOwn = vec2(float(k.w >> 1) / 127., (k.x & 15u) == 10u ? .1 : (k.x & 15u) == 9u ? .35 : 1.);
   vec4 film_ = place(s.look); float sun = max(dot(vec3(along.y, -along.x, 0.) / max(length(along), .01), uToSun), 0.);
-  vTone = mix(WALLS[k.x >> 4] * .62 * (${v3(SUN)} * sun + ${v3(SKY)} * .5), vec3(.05), uNight); vTone = mix(vTone, pow(film_.rgb, vec3(2.2)) * mix(.55, .9, uNight), max(film_.a, 0.));
-}`, `${HEAD} flat in vec3 vTone; flat in float vOwn; in float vAlong; uniform float uNight; out vec4 color;
-void main() { float r = fract(sin(floor(vAlong) * 12.9 + vOwn * 311.) * 4375.5), w = fwidth(vAlong); color = vec4(sqrt(min(vTone + uNight * vec3(.95, .97, 1.) * mix(.22, r * r * r * .9, 1. - smoothstep(.2, .7, w)), 4.) * .25), 1.); }`];
+  vTone = mix(WALLS[k.x >> 4] * .62 * (${v3(SUN)} * sun + ${v3(SKY)} * .5), vec3(.03), uNight); vTone = mix(vTone, pow(film_.rgb, vec3(2.2)) * mix(.55, .6, uNight), max(film_.a, 0.));
+}`, `${HEAD} flat in vec3 vTone; flat in vec2 vOwn; in float vAlong; uniform float uNight; out vec4 color;
+void main() { float r = fract(sin(floor(vAlong) * 12.9 + vOwn.x * 311.) * 4375.5), w = fwidth(vAlong); color = vec4(sqrt(min(vTone + uNight * vec3(.95, .97, 1.) * vOwn.y * mix(.11, r * r * r * .5, 1. - smoothstep(.2, .7, w)), 4.) * .25), 1.); }`];
 const MIRROR_LAMP = [`${HEAD}${HEIGHT} layout(location=0) in vec4 aLamp; layout(location=1) in vec2 aMore; uniform vec2 uPixel; out float vStrong;
 void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; gl_Position = uMatrix * vec4(aLamp.xy, -8.6, 1.); float d = gl_Position.w / uFocus; vStrong = aMore.y / max(d, .6); gl_Position.xy += q * uPixel * vec2(3.2, 11.) * gl_Position.w; }`, `${HEAD} in float vStrong; out vec4 color; void main() { color = vec4(vec3(.9, .93, .95) * min(vStrong, 1.), .3); }`];
 const SMEAR = [FULL, `${HEAD} in vec2 vAt; uniform sampler2D uMirror; uniform float uNight; out vec4 color;
@@ -382,9 +397,10 @@ export default {
   },
   programs: { ground: GROUND, wall: WALL, roof: ROOF, box: BOX, shape: SHAPE, tree: TREE, sands: SANDS, castSands: CAST_SANDS, castWall: CAST_WALL, castRoof: CAST_ROOF, castBox: CAST_BOX, castShape: CAST_SHAPE, castTree: CAST_TREE, pool: POOL, headlamp: HEADLAMP, mirror: MIRROR, mirrorLamp: MIRROR_LAMP, smear: SMEAR },
   prepare(town, gl) { marina.place(town); own = { kit: characters(town, gl, choose), fronts: fronts(gl), roofs: roofs(gl), grain: grain(gl), leaves: crowns(gl), sun: new Sun(gl, 2048), lamps: new Lamps(town), night: null }; },
-  before(town, gl, { night, w, h, zoom }) {
+  before(town, gl, { night, w, h, zoom, open }) {
+    if (open < (own.open ?? 1)) { const { m, me: [x, y] } = town, row = i => m[i] * x + m[4 + i] * y + m[12 + i], far = row(3); own.from = far > 0 && Math.abs(row(0)) < far && Math.abs(row(1)) < far ? town.me : town.at; } own.open = open;   // where the haze clears from at the opening: chosen once, so nothing jumps
     const { right, up, back } = facing(town), view = sunView(town, FALL), I = 'uniform1i';
-    own.extra = { uKit: [I, 5], uShadow: [I, 6], uFronts: [I, 9], uRoofs: [I, 10], uGrain: [I, 11], uPools: [I, 12], uLeaves: [I, 13], uMirror: [I, 14], uSunView: ['uniformMatrix4fv', false, view], uToSun: ['uniform3f', ...TO_SUN], uShadowDot: ['uniform1f', 0.8 / own.sun.size], uRight: ['uniform3f', ...right], uUp: ['uniform3f', ...up], uBack: ['uniform3f', ...back], uRim: ['uniform1f', zoom > 14.4 ? 1 : 0] };
+    own.extra = { uKit: [I, 5], uShadow: [I, 6], uFronts: [I, 9], uRoofs: [I, 10], uGrain: [I, 11], uPools: [I, 12], uLeaves: [I, 13], uMirror: [I, 14], uSunView: ['uniformMatrix4fv', false, view], uToSun: ['uniform3f', ...TO_SUN], uFrom: ['uniform2f', ...own.from ?? town.me], uShadowDot: ['uniform1f', 0.8 / own.sun.size], uRight: ['uniform3f', ...right], uUp: ['uniform3f', ...up], uBack: ['uniform3f', ...back], uRim: ['uniform1f', zoom > 14.4 ? 1 : 0] };
     own.runs = split(town, town.runs, town.reach * 1.7); town.bind(5, own.kit);
     if (night) {
       own.lamps.look(performance.now()); const light = own.light = town.sheet('light', w / 2, h / 2); town.onto(light);

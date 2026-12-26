@@ -6,8 +6,8 @@
 //   before  who stands in front at every pixel (sheet "who"), for the back edges
 //   ground  plate, grid, roads, water and the round rim, from marks the map leaves behind (see MARK)
 //   draw    the rim > copy of the ground > walls, roofs, landmarks, trees > back edges > roof lines > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=0c02dfd8';
-import * as marina from './marina.js?v=0c02dfd8';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=bc3cce64';
+import * as marina from './marina.js?v=bc3cce64';
 
 const INK = {   // the colours of the look, night and day
   night: { room: '#04070C', plate: '#0B1C28', grid: '#173746', skin: '#8FC7DA', line: '#D5F1FA', road: '#5C6B73', edge: '#DCEAF0', fast: '#47545C', lane: '#FFFFFF', water: '#04090F', shore: '#2C6A82', tree: '#5FAE97' },
@@ -43,10 +43,10 @@ float line(float d, float wide) { return clamp(wide * .5 + .5 - abs(d) / max(fwi
 export const OUT = 'gl_Position = vec4(2., 2., 2., 1.); return;';
 
 // ---------------- the ground ----------------
-// The map draws marks instead of colours: red = side streets (half: driveways), green = roads, blue = highways (with green: their dashed middle), dark grey = parks, grey = water. So one spot can always be told from the next, also where they touch.
+// The map draws marks instead of colours: red = side streets (half: driveways), green = roads, blue = highways (with green: their dashed middle), dark grey = parks, grey = water (not swimming pools: they'd be hundreds of little holes). So one spot can always be told from the next, also where they touch.
 export const MARK = (() => {
   const line = c => ({ 'line-color': c }), fill = c => ({ 'fill-color': c }), park = fill('#333333'), water = '#666666';
-  return { land: { 'background-color': '#000000' }, sand: fill('#000000'), grass: park, park, gardens: park, wood: park, pitch: park, water: fill(water), canal: line(water),
+  return { land: { 'background-color': '#000000' }, sand: fill('#000000'), grass: park, park, gardens: park, wood: park, pitch: park, water: fill(['match', ['get', 'class'], 'swimming_pool', 'rgba(0,0,0,0)', water]), canal: line(water),
     service: line('#800000'), minor: line('#ff0000'), tertiary: line('#00ff00'), main: line('#00ff00'), highway: line('#0000ff'), lanes: line(['match', ['get', 'class'], ['motorway', 'trunk'], '#00ffff', '#00ff00']) };
 })();
 export const LEAVES = ['tunnel', 'service-edge', 'minor-edge', 'tertiary-edge', 'main-edge', 'highway-edge'];   // layers of the map my looks don't want
@@ -57,11 +57,8 @@ const vec2 AROUND[8] = vec2[8](vec2(1., 0.), vec2(.7071, .7071), vec2(0., 1.), v
 vec4 marks(vec2 at) { vec3 m = texture(uMask, at).rgb; float w = min(m.r, min(m.g, m.b)); return vec4(m - w, w * 2.5); }
 void around(vec2 at, vec2 r1, vec2 r2, out vec4 here, out vec4 near, out vec4 by, out vec4 soft) {   // near: the most within r1, by: the most within r2, soft: the average
   here = near = by = soft = marks(at); for (int i = 0; i < 8; i++) { vec4 a = marks(at + AROUND[i] * r1), b = marks(at + AROUND[i] * r2); near = max(near, a); by = max(by, b); soft += a + b; } soft *= .0588; }
-// How wet a spot is (x) and the line along the bank (y): right where the average crosses one half, so it's equally wide everywhere. "small": water that ends within so many metres to its left, right, front and back is left out.
-vec2 shore(vec2 at, vec4 soft, vec2 px, vec2 pixel, float small, float wide) {
-  vec2 r = small / px * pixel; float big = smoothstep(.6, .9, max(max(marks(at + vec2(r.x, 0.)).w, marks(at - vec2(r.x, 0.)).w), max(marks(at + vec2(0., r.y)).w, marks(at - vec2(0., r.y)).w)));
-  float d = (soft.w - .6) / max(length(vec2(dFdx(soft.w), dFdy(soft.w))), .06); return vec2(clamp(d + .5, 0., 1.), clamp(wide * .5 + .5 - abs(d), 0., 1.)) * big;
-}
+// How wet a spot is (x) and the line along the bank (y): right where the average crosses one half, so it's equally wide everywhere.
+vec2 shore(float w, float wide) { float d = (w - .6) / max(length(vec2(dFdx(w), dFdy(w))), .06); return vec2(clamp(d + .5, 0., 1.), clamp(wide * .5 + .5 - abs(d), 0., 1.)); }
 vec3 sure(float e) { return smoothstep(vec3(1.2), vec3(2.6), vec3(7.5, 11., 15.) / e); }   // e: how many metres a pixel covers. 0 where a side street, a road, a highway would turn into dots`;
 const GROUND = [FULL, `${GLSL}${COMMON}${STREETS}
 in vec2 vAt; in vec3 vRay; uniform float uFocus, uPt; uniform vec3 uRim, uRoom, uPlate, uGrid, uLine, uRoad, uEdge2, uFast, uLane, uWater, uShore, uTree, uWide; uniform vec2 uMe2; out vec4 color;
@@ -71,7 +68,7 @@ void main() {
   float far = 1. / vRay.z, q = far / uFocus; vec2 at = uHere + vRay.xy * far, ex = dFdx(at), ey = dFdy(at), e2 = max(abs(ex), abs(ey)), px = .25 * vec2(length(ex), length(ey));   // px: how many metres a pixel is wide and high
   float e = max(px.x, px.y); vec3 wide = uWide / q, ok = sure(e); vec4 m, near, by, soft;   // wide: how many pixels wide a side street, a road and a highway are here
   around(vAt, uPixel * uPt * mix(1.6, mix(.4, 1., smoothstep(3., 9., wide.y)), ok.y), uPixel * uPt * mix(2., mix(.6, 1.5, smoothstep(3., 10., wide.z)), ok.z), m, near, by, soft);
-  vec2 sea = shore(vAt, soft, px, uPixel, mix(9., 34., smoothstep(.75, 1.3, q)), uPt * .9); float wet = sea.x, bank = sea.y * (1. - smoothstep(6., 12., e)), park = smoothstep(.2, .45, soft.w) * (1. - smoothstep(.55, .75, soft.w)), here = distance(at, uMe2);
+  vec2 sea = shore(soft.w, uPt * .9); float wet = sea.x, bank = sea.y * (1. - smoothstep(6., 12., e)), park = smoothstep(.2, .45, soft.w) * (1. - smoothstep(.55, .75, soft.w)), here = distance(at, uMe2);
   vec3 body = mix(min(soft.xyz * vec3(2., 1., 1.) * 1.1, 1.), min(m.xyz * vec3(2., 1., 1.), 1.), ok), edge = vec3(near.xy, by.z) * ok * smoothstep(vec3(3.), vec3(8.), wide); float top = min(body.x + body.y + body.z, 1.);
   // The opening: streets run outwards from you, behind a bright front.
   float ran = smoothstep(.1, .62, uOpen) * uRim.z * 2.2, run = uOpen >= 1. ? 1. : 1. - smoothstep(ran - 160., ran, here), front = uOpen >= 1. ? 0. : run * smoothstep(ran - 900., ran - 100., here);

@@ -2,9 +2,9 @@
 // At night warm is light, by day warm is dark: real heat cameras have both.
 // How it works: ground, walls, roofs, machines, landmarks and trees only say how warm they are. view() turns that into grey, or into the colour of a place that's open.
 // At the end the whole picture goes through LENS once: a bit soft, with a thin ring around hot things, as in a real one.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=0c02dfd8';
-import * as marina from './marina.js?v=0c02dfd8';
-import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=0c02dfd8';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=bc3cce64';
+import * as marina from './marina.js?v=bc3cce64';
+import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=bc3cce64';
 
 const CAMERA = `
 uniform vec4 uFar; uniform float uOpen, uNight;
@@ -98,7 +98,7 @@ void main() {   // Marina Bay Sands: warm floors between cold glass, a warm hull
 const TREE = [`${HEAD}${HEIGHT}
 layout(location=2) in vec2 aAt; layout(location=3) in vec2 aLook; uniform vec3 uRight, uUp; uniform vec2 uGrow; out vec3 vUv; out float vFar; flat out float vOwn;
 void main() {   // flat pictures that always face you
-  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float far = (uMatrix * vec4(aAt, 0., 1.)).w, r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, far)) * (mod(aLook.y, 2.) < .5 ? .9 : 1.24); vec4 own = fract(aLook.y * vec4(.173, .37, .71, .113) + aLook.x * .031);
+  vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float far = (uMatrix * vec4(aAt, 0., 1.)).w, r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, far)) * (mod(aLook.y, 2.) < .5 ? .9 : 1.24); vec4 own = fract(aLook.y * vec4(.173, .37, .71, .113) + aLook.x * .031); r *= .8 + own.y * own.y;
   vec3 p = (uRight * q.x * (own.z > .5 ? 1. : -1.) + uUp * q.y) * r * 1.12; gl_Position = uMatrix * vec4(aAt + p.xy * 4., max(r * (.95 + .35 * own.y) + p.z, .1), 1.); vFar = gl_Position.w; vUv = vec3(q * .5 + .5, floor(own.w * 4.)); vOwn = own.x;
 }`, `${HEAD}${CAMERA}
 in vec3 vUv; in float vFar; flat in float vOwn; uniform sampler2DArray uLeaves; out vec4 color;

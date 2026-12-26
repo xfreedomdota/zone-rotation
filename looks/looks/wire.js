@@ -3,15 +3,15 @@
 //   before  who stands in front at every second pixel (sheet "whose"), for a building's own back edges
 //   ground  the net on the land, the net on the water, the shore and the rails of the roads, from marks the map leaves behind (see MARK in light.js)
 //   draw    boxes with their net > landmarks > own back edges > edges > trees > at night a small glow > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=0c02dfd8';
-import * as marina from './marina.js?v=0c02dfd8';
-import { OWN, RIBBON, OUT, MARK, LEAVES, STREETS, numbers, points, pull, late, beams } from './light.js?v=0c02dfd8';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=bc3cce64';
+import * as marina from './marina.js?v=bc3cce64';
+import { OWN, RIBBON, OUT, MARK, LEAVES, STREETS, numbers, points, pull, late, beams } from './light.js?v=bc3cce64';
 
 const INK = {   // the colours of the look, night and day
   night: { base: '#020507', gap: '#10191E', rail: '#F4FBFF', side: '#A9C3CE', land: '#14313D', water: '#123A5E', shore: '#3F86B5', edge: '#B9D3DE', mesh: '#3D6373', tree: '#2F7A5C', lit: '#FFF3D2' },
   day: { base: '#E4EAED', gap: '#FFFFFF', rail: '#0B151B', side: '#3D4E58', land: '#C3CFD5', water: '#8FBFDC', shore: '#2F7FAE', edge: '#1B2A33', mesh: '#7C919C', tree: '#4D8F72', lit: '#4A3000' },
 };
-const END = 3.2, CLOSE = 1.6;   // how far you can see, and how far back edges are drawn. 1 is the distance to the middle of the picture
+const END = 3.2, CLOSE = 1.6, CAGE = 1.15;   // how far you can see, how far corners are drawn, and how far back edges. 1 is the distance to the middle of the picture
 
 // ---------------- pieces of shader ----------------
 // Buildings grow over the last stretch before the far end, and while the look opens all of them rise together.
@@ -43,21 +43,25 @@ const GROUND = [FULL, `${GLSL}${COMMON}${LINES}${STREETS}
 in vec2 vAt; in vec3 vRay; uniform float uFocus, uPt, uFull; uniform vec3 uBase, uLand, uWater, uShore, uGap, uRail, uSide, uWide; out vec4 color;
 void main() {
   if (vRay.z * uFocus < .02) { color = vec4(uBase, 1.); return; }   // above the horizon: nothing
-  float far = 1. / vRay.z, q = far / uFull; vec2 at = (uHere + vRay.xy * far) * .25, ex = dFdx(at), ey = dFdy(at);   // in metres
-  vec2 px = vec2(length(ex), length(ey)); float e = max(px.x, px.y);   // how many metres one pixel covers
+  float far = 1. / vRay.z; vec2 at = (uHere + vRay.xy * far) * .25, ex = dFdx(at), ey = dFdy(at);   // in metres
+  float e = sqrt(max(dot(ex, ex), dot(ey, ey)));   // how many metres one pixel covers
   vec3 wide = uWide * uFocus / far, ok = sure(e); vec4 m, near, by, soft;   // wide: how many pixels wide roads are here
   around(vAt, uPixel * uPt * mix(1.6, mix(.4, 1.2, smoothstep(2., 7., wide.x)), ok.x), uPixel * uPt * mix(2., mix(.6, 2.2, smoothstep(2., 10., wide.y)), ok.y), m, near, by, soft);   // the rails, see STREETS
-  vec2 sea = shore(vAt, soft, px, uPixel, mix(6., 34., smoothstep(.75, 1.3, far / uFocus)), uPt * .9); float wet = sea.x; soft *= mix(.7, 1.2, uNight);
+  vec2 sea = shore(soft.w, uPt * .9); float wet = sea.x; soft *= mix(.7, 1.2, uNight);
   vec3 c = mix(uBase, uLand, lines(vec3(at / 20., .5), uPt * .5).x * (1. - wet));
   c = mix(c, uWater, lines(vec3(at.y, at.y * .5 + at.x * .866, at.y * .5 - at.x * .866) / 39., uPt * .5).x * wet);   // triangles of 45 metres
   c = mix(c, uShore, sea.y * (1. - smoothstep(5., 11., e)));
   c = mix(c, uSide, max(near.r * ok.x, soft.r * (1. - ok.x) * .7)); c = mix(c, uRail, max(by.g * ok.y, soft.g * (1. - ok.y)));
   vec3 open = smoothstep(vec3(1.5), vec3(5.), wide);   // a road that's too narrow for a gap is one line
   c = mix(c, mix(uSide, uGap, open.x), min(m.r * 2., 1.) * ok.x); c = mix(c, mix(uRail, uGap, open.y), m.g * ok.y);
-  c = mix(c, uRail, max(by.b * ok.z, soft.b * (1. - ok.z)) * (1. - m.b * ok.z)); c = mix(c, mix(uRail, uGap, open.z), m.b * ok.z);
+  c = mix(c, uRail, max(by.b * ok.z, soft.b * (1. - ok.z)) * (1. - m.b * ok.z) * mix(1., .4, m.g * open.y));   // quieter where it lies on a road: ramps into a tunnel would look like loops
+  c = mix(c, mix(uRail, uGap, open.z), m.b * ok.z);
   c = mix(c, uSide, smoothstep(.5, 1., min(m.g, m.b)) * (1. - smoothstep(.3, .8, e)));   // the dashed middle of a highway
-  color = vec4(mix(uBase, c, (1. - smoothstep(1.2, ${END - 0.1}, q)) * smoothstep(0., .15, uOpen)), 1.);
+  color = vec4(mix(uBase, c, smoothstep(0., .15, uOpen)), 1.);
 }`];
+// The far end: the ground, with the arrows the map puts on it, sinks into nothing.
+const VEIL = [FULL, `${GLSL}${COMMON} in vec3 vRay; uniform float uFull; uniform vec3 uBase; out vec4 color;
+void main() { color = vec4(uBase, vRay.z * uFull < .02 ? 1. : smoothstep(1.2, ${END - 0.1}, 1. / (vRay.z * uFull))); }`];
 
 // ---------------- what stands up ----------------
 // aNet: how far along the walls this corner is, in 64ths of a square of about 8 metres, and its upright (how strong + 256 x how wide the building is, in metres). See weave().
@@ -93,7 +97,7 @@ void main() {
   strong *= part == 0 ? mix(1., .3, smoothstep(.8, 2.4, far)) : 1. - smoothstep(1., 1.9, far);   // corners fade first, roof lines last
   strong *= mix(smoothstep(3., 12., size), 1., place ? .6 : 0.) * (1. - smoothstep(${END - 0.7}, ${END - 0.1}, far));   // small houses fade before their lines run into each other
   if (part == 1) strong *= smoothstep(2., 7., (high - foot) * uMetre / p.w);
-  if (uBehind > .5) strong *= lit ? 0. : mix(.5, .25, uNight);
+  if (uBehind > .5) strong *= lit ? 0. : mix(.5, .25, uNight) * (1. - smoothstep(${CAGE - 0.3}, ${CAGE}, far));
   vInk = vec4(lit ? uLitInk : place || (it.a > 0. && (part == 0 || it.a < .4)) ? it.rgb : uEdgeInk, strong);   // condos only have their colour on the roof line
   if (strong < .02 || !ribbon(p, q, vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1), uPt * (part == 0 ? 1. : .6) * (place ? 1.5 : 1.) * mix(1., .75, smoothstep(.9, 2.2, far)))) { ${OUT} }
   vWho = s.look.zw;
@@ -209,9 +213,11 @@ function frames(town) {
 }
 
 // ---------------- the look ----------------
-let mine = {}, runs = [], close = [], woods = [];
+let mine = {}, runs = [], close = [], cages = [], further = [], woods = [];
+// The parts of "all" that aren't in "some". Both are lists of [from, to], in order.
+const rest = (all, some) => { const out = []; for (let [a, b] of all) { for (const [c, d] of some) if (d > a && c < b) { if (c > a) out.push([a, c]); a = d; } if (a < b) out.push([a, b]); } return out; };
 function measure(town) {
-  const { reach, info } = town; runs = town.visible(info.solidStarts, reach * END); close = town.visible(info.solidStarts, reach * CLOSE); woods = town.grow ? town.visible(info.treeStarts, reach * (END - 0.8)) : [];
+  const { reach, info } = town; runs = town.visible(info.solidStarts, reach * END); close = town.visible(info.solidStarts, reach * CLOSE); cages = town.visible(info.solidStarts, reach * CAGE); further = rest(runs, close); woods = town.grow ? town.visible(info.treeStarts, reach * (END - 0.8)) : [];
 }
 // Walls (4 corners each) or their edges: parts = 1 roof lines only, 3 all three.
 function walls(town, list, parts = 0) {
@@ -253,7 +259,7 @@ export default {
     night: { '--condo': '#B98D78', '--nightlife': '#5D4A66', '--event': '#FFC52E', '--pill': '#04090CEE', '--pill-ink': '#F4FBFF', '--pill-line': '#3D6373AA', '--name': '#F4FBFF', '--name-halo': '#10191EE6', '--number': '#DDEBF1', '--number-halo': '#020507E6', '--arrow': '#6F8B97', '--haze': '#020507FF', '--land': '#020507' },
     day: { '--nightlife': '#BBA3E8', '--event': '#FFB81C', '--pill': '#FFFFFF', '--pill-ink': '#0B151B', '--pill-line': '#1B2A3340', '--name': '#0B151B', '--name-halo': '#FFFFFFF2', '--number': '#0B151B', '--number-halo': '#E4EAEDE6', '--arrow': '#8A9AA3', '--haze': '#E4EAEDFF', '--land': '#E4EAED' },
   },
-  programs: { ground: GROUND, wall: WALL, roof: ROOF, edges: EDGES, who: WHO, whoRoof: WHO_ROOF, whoShape: WHO_SHAPE, whoSands: WHO_SANDS, shape: SHAPE, frame: FRAME, sands: SANDS, sandsLine: SANDS_LINE, tree: TREE, ring: RING, bright: BRIGHT, blur: BLUR, glow: GLOW },
+  programs: { ground: GROUND, veil: VEIL, wall: WALL, roof: ROOF, edges: EDGES, who: WHO, whoRoof: WHO_ROOF, whoShape: WHO_SHAPE, whoSands: WHO_SANDS, shape: SHAPE, frame: FRAME, sands: SANDS, sandsLine: SANDS_LINE, tree: TREE, ring: RING, bright: BRIGHT, blur: BLUR, glow: GLOW },
   prepare(town, gl) {
     marina.place(town); gl.bindVertexArray(null);
     const buffer = (data, kind = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(kind, b); gl.bufferData(kind, data, gl.STATIC_DRAW); return b; }, vao = (each, fill) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); fill(); for (const i of each) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); } return v; };
@@ -270,19 +276,20 @@ export default {
   },
   before(town, gl, now) {
     measure(town); const all = dyes(town); town.onto(town.sheet('whose', now.w / 2, now.h / 2, true));
-    gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('who', all); walls(town, close); gl.disable(gl.CULL_FACE); town.use('whoRoof', all); roofs(town, close); town.shapes('whoShape', all); marina.draw(town, 'whoSands', all);
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('who', all); walls(town, cages); gl.disable(gl.CULL_FACE); town.use('whoRoof', all); roofs(town, cages); town.shapes('whoShape', all); marina.draw(town, 'whoSands', all);
   },
   ground(town) { town.mask(); town.use('ground', dyes(town)); town.full(); },
   draw(town, gl, now) {
     const all = dyes(town), dark = !!now.night, behind = { ...all, uBehind: ['uniform1f', 1], uPull: ['uniform1f', 0] };
     town.bind(6, town.sheet('whose', now.w / 2, now.h / 2, true)); town.bind(5, town.sheet('under', now.w, now.h));
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, now.h >> 1, now.w, now.h); town.use('veil', all); town.full(); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);   // only the upper half can be that far away
     if (!dark) { gl.activeTexture(gl.TEXTURE5); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, now.w, now.h); gl.activeTexture(gl.TEXTURE0); }   // the ground, to shine through
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('wall', all); walls(town, runs); gl.disable(gl.CULL_FACE);
     town.use('roof', all); roofs(town, runs); town.shapes('shape', all); marina.draw(town, 'sands', all);
     // Lines keep the brightest (night) or the darkest (day) of what's there, so nothing adds up where they cross.
     gl.depthMask(false); gl.enable(gl.BLEND); gl.blendEquation(dark ? gl.MAX : gl.MIN); gl.blendFunc(gl.ONE, gl.ONE);
-    gl.disable(gl.DEPTH_TEST); town.use('edges', behind); walls(town, close, 3); frame(town, behind); marina.lines(town, 'sandsLine', behind);
-    gl.enable(gl.DEPTH_TEST); town.use('edges', all); walls(town, close, 3); walls(town, runs, 1); frame(town, all); marina.lines(town, 'sandsLine', all);
+    gl.disable(gl.DEPTH_TEST); town.use('edges', behind); walls(town, cages, 3); frame(town, behind); marina.lines(town, 'sandsLine', behind);
+    gl.enable(gl.DEPTH_TEST); town.use('edges', all); walls(town, close, 3); walls(town, further, 1); frame(town, all); marina.lines(town, 'sandsLine', all);
     if (woods.length) { trees(town, all, true); trees(town, all, false); }
     gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.depthMask(true);
     if (dark) glow(town, gl, now, all);
