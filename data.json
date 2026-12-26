@@ -18,6 +18,11 @@
    "lng": 103.8607,
    "radius": 260
   },
+  "celavi": {
+   "name": "Marina Bay Sands",
+   "lat": 1.28447,
+   "lng": 103.86097
+  },
   "marquee": {
    "name": "Marina Bay Sands",
    "lat": 1.2843,
@@ -403,6 +408,24 @@
    "start": "22:00",
    "end": "06:00",
    "source": "https://taogroup.com/venues/marquee-singapore/"
+  },
+  {
+   "id": "celavi",
+   "name": "CÉ LA VI (usual night)",
+   "short": "CÉ LA VI",
+   "place": "celavi",
+   "club": "celavi",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    3,
+    5,
+    6
+   ],
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "source": "https://sg.celavi.com/faq"
   },
   {
    "id": "zouk",
