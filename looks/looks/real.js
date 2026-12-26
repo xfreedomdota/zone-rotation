@@ -1,9 +1,9 @@
 // REAL: the town as a drone's normal camera sees it. Everything is computed: no photos, no downloads.
 // How it works: before each picture the sun looks at the town once (a shadow map), at night the street lamps are drawn into a small light picture.
 // Then ground, walls, roofs, machines, landmarks and trees are shaded once, all with the same light, haze and film curve.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=bbf8939d';
-import * as marina from './marina.js?v=bbf8939d';
-import { HEAD, KIT, MARKS, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=bbf8939d';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=0c02dfd8';
+import * as marina from './marina.js?v=0c02dfd8';
+import { HEAD, KIT, MARKS, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=0c02dfd8';
 
 /* ---------- light, film and colours ---------- */
 

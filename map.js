@@ -1,9 +1,9 @@
 // The map: ground and roads (MapLibre with free OpenFreeMap tiles), the 3D town (town3d.js), the names (labels.js)
 // and the camera, which follows you like a car's navigation: tilted, looking the way you drive.
-import { Town, hex } from './town3d.js?v=bbf8939d';
-import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=bbf8939d';
-import { cutOut } from './edge.js?v=bbf8939d';
-import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=bbf8939d';
+import { Town, hex } from './town3d.js?v=0c02dfd8';
+import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=0c02dfd8';
+import { cutOut } from './edge.js?v=0c02dfd8';
+import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=0c02dfd8';
 
 const HOLD = 30000;                     // after a touch, the map waits this long before it follows you again
 const START = { lng: 103.8545, lat: 1.2895 };   // Marina Bay, until the phone knows where you are
@@ -79,18 +79,32 @@ function pictures(map, c) {
   put('shield', draw(40, 32, x => { x.fillStyle = '#4b5661'; x.beginPath(); rounded(x, 1, 1, 38, 30, 8); x.fill(); x.strokeStyle = '#ffffffb0'; x.lineWidth = 2; x.stroke(); }), { pixelRatio: 2, stretchX: [[12, 28]], stretchY: [[10, 22]], content: [6, 4, 34, 28] });
 }
 
+// For a look with masks: true the ground isn't drawn in colours but in marks, and the look paints it itself, see base.js.
+const MARKS = { land: '#000000', sand: '#003300', grass: '#005900', park: '#005900', gardens: '#005900', wood: '#009900', pitch: '#006b00', water: '#00ff00', canal: '#00ff00', tunnel: '#0000ff', service: '#800000', minor: '#800000', tertiary: '#ff0000', main: '#ff0000', highway: '#0000ff' };
+const paintOf = (l, masks) => masks && MARKS[l.id] ? Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, /color/.test(k) ? MARKS[l.id] : v])) : l.paint;
+const unseen = (id, look) => /^(elsewhere)$/.test(id) && !!look || !!look?.masks && /-edge$|^lanes$/.test(id) && id !== 'area-edge' || !!look?.leaves?.includes(id);   // what a look doesn't want to see
+
 /* ---------- the map ---------- */
 
-export async function setupMap(box, places = [], hooks = {}) {
+export async function setupMap(box, places = [], hooks = {}, { ground = null } = {}) {   // ground: the folder with our own ground, for a page that can't load the free one from OpenFreeMap
   const lib = window.maplibregl;
   if (!lib) return null;
   const css = () => { const s = getComputedStyle(document.documentElement); return n => s.getPropertyValue(n).trim(); };
   let c = css(), map;
+  // Our own ground: its tiles are packed in two files: the town, and what you see around it or from very far away. The second one is only fetched once you look there.
+  const read = (file, how) => keepTrying(async () => { const r = await fetch(new URL(file, ground)); if (!r.ok) throw new Error(r.status); return r[how](); });
+  const index = ground && read('index.json', 'json'), packs = [];
+  lib.addProtocol('ground', async ({ url }) => {
+    const at = (await index)[url.slice('ground://'.length)];
+    if (!at) return { data: new ArrayBuffer(0) };
+    const pack = await (packs[at[0]] ??= read(at[0] ? 'far.bin' : 'near.bin', 'arrayBuffer'));
+    return { data: pack.slice(at[1], at[1] + at[2]) };
+  });
   try {
     map = new lib.Map({
       container: box, ...OPENING, maxPitch: 72, minZoom: 10.5, maxZoom: 19, pixelRatio: Math.min(2, window.devicePixelRatio || 1),
       canvasContextAttributes: { antialias: true, powerPreference: 'high-performance' }, attributionControl: false, fadeDuration: 300, dragRotate: true, maxBounds: [[103.55, 1.13], [104.15, 1.52]],
-      style: { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { town: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, areas: { type: 'geojson', data: nothing }, rain: { type: 'geojson', data: nothing }, closed: { type: 'geojson', data: nothing } }, layers: layers(c) },
+      style: { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { town: ground ? { type: 'vector', tiles: ['ground://{z}/{x}/{y}'], minzoom: 10, maxzoom: 14 } : { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, areas: { type: 'geojson', data: nothing }, rain: { type: 'geojson', data: nothing }, closed: { type: 'geojson', data: nothing } }, layers: layers(c) },
     });
   } catch { return null; }   // no 3D graphics on this phone
   await new Promise(ok => { if (map.isStyleLoaded()) ok(); else map.once('styledata', ok); });
@@ -127,7 +141,7 @@ export async function setupMap(box, places = [], hooks = {}) {
   // The 3D town. town.json (small) says where everything is, so names and your arrow can already show.
   // The buildings are a file of 4 MB and come last: on a slow line they'd hold up the roads.
   let town = null, labels = null, info = null, spots = [];
-  const get = (file, how) => keepTrying(async () => { const r = await fetch(`town/${file}`, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r[how](); });
+  const get = (file, how) => keepTrying(async () => { const r = await fetch(new URL(`town/${file}`, import.meta.url), { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r[how](); });
   // When our own names aren't there after 15 seconds, the map's names help out. They leave as soon as ours arrive.
   let helping = false;
   const spare = on => { helping = on; if (!lost) for (const id of ['small-names', 'names', 'expressways', 'districts']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }, late = setTimeout(spare, 15000, true);
@@ -135,7 +149,7 @@ export async function setupMap(box, places = [], hooks = {}) {
     info = await get('town.json', 'json');
     town = new Town(info); labels = new Labels(box, map, town);
     Object.assign(city, { town, labels });
-    if (!lost) map.addLayer(town, 'elsewhere');
+    if (!lost) { map.addLayer(town, 'elsewhere'); map.addLayer(town.carpet, 'rain'); }
     themed = ''; setPlaces(places); tell(); start(); nameStreets().catch(e => console.warn('Our street names did not load', e));
     await Promise.race([new Promise(ok => map.once('idle', ok)), wait(10000)]);
     town.load(await get('town.bin', 'arrayBuffer'));
@@ -150,6 +164,7 @@ export async function setupMap(box, places = [], hooks = {}) {
   }
   // Until our town is drawn, the map's own plain buildings stand everywhere. Then they fade out, and come back around our town only.
   function onlyAround() {
+    if (look) return map.setLayoutProperty('elsewhere', 'visibility', 'none');
     const see = much => map.setPaintProperty('elsewhere', 'fill-extrusion-opacity', much);
     cutOut(lib, map, info.box, info.also); see(0);
     map.on('sourcedata', function back(e) { if (e.sourceId === 'town' && e.isSourceLoaded) { map.off('sourcedata', back); see(0.92); } });
@@ -177,19 +192,24 @@ export async function setupMap(box, places = [], hooks = {}) {
   // The phone may drop the page's graphics while it's in the background. MapLibre rebuilds its own layers; the town goes back in here.
   let lost = false, gone = 0;
   map.on('webglcontextlost', () => { lost = true; clearTimeout(gone); gone = setTimeout(() => hooks.gone?.(true), 10000); });
-  map.on('webglcontextrestored', () => map.once('style.load', () => { lost = false; clearTimeout(gone); hooks.gone?.(false); pictures(map, c); steady(); if (town && !map.getLayer('town')) map.addLayer(town, 'elsewhere'); spare(helping); themed = ''; show(); start(); }));
+  map.on('webglcontextrestored', () => map.once('style.load', () => { lost = false; clearTimeout(gone); hooks.gone?.(false); pictures(map, c); steady(); if (town && !map.getLayer('town')) { map.addLayer(town, 'elsewhere'); map.addLayer(town.carpet, 'rain'); town.worn.clear(); town.sheets.clear(); town.seenMap = null; town.own = null; } spare(helping); themed = ''; show(); start(); }));
   let now = { events: [], roads: [], closed: [], rain: [], off: new Set(), night: false, at: Date.now() }, picked = null, themed = '';
   const city = { map, setPlaces, town: null, labels: null };   // the last two come with the town
 
   /* Colours */
+  let look = null, worn = null;
   function theme() {
     c = css();
     const doors = info?.doors ?? [], minute = weekMinute(now.at), open = doors.map(([, times]) => isOpen({ open: times }, minute));   // a building only has its colour while a place in it is open
-    const key = ['--land', '--building', '--club', '--event', '--pill', '--road', '--rain', '--bar', '--glass'].map(c).join() + now.night + [...now.off].join() + open.map(Number).join('');
+    const key = ['--land', '--building', '--club', '--event', '--pill', '--road', '--rain', '--bar', '--glass'].map(c).join() + now.night + [...now.off].join() + open.map(Number).join('') + (look?.id ?? '');
     if (key === themed) return;
     themed = key;
-    const [r, g, b] = hex(c('--land')), dark = 0.3 * r + 0.6 * g + 0.1 * b < 0.35;
-    for (const l of layers(c)) if (map.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint)) if (/color/.test(k)) map.setPaintProperty(l.id, k, v);
+    const [r, g, b] = hex(c('--land')), dark = 0.3 * r + 0.6 * g + 0.1 * b < 0.35;   // a design may be dark all day
+    for (const l of layers(c)) if (map.getLayer(l.id)) {
+      for (const [k, v] of Object.entries(paintOf(l, look?.masks))) if (/color/.test(k) || look || worn) map.setPaintProperty(l.id, k, look?.map?.[l.id]?.[k] ?? v);
+      if (!/names|expressways|districts/.test(l.id)) map.setLayoutProperty(l.id, 'visibility', unseen(l.id, look) ? 'none' : 'visible');
+    }
+    worn = look;
     pictures(map, c);
     const plain = [0, 0, 0, 0], kinds = [plain, ...KINDS.map(k => [...hex(c(`--${k}`)).slice(0, 3), now.off.has(k) ? 0 : k === 'condo' ? 0.5 : k === 'landmark' ? 0.36 : 0.88])];
     town?.setColors(c, dark, [...kinds, ...doors.map(([k], i) => open[i] ? kinds[k] : plain)]);
@@ -288,7 +308,7 @@ export async function setupMap(box, places = [], hooks = {}) {
     const at = where(t);
     if (!at) return;
     const heading = me?.heading;
-    if (labels) { const [x, y] = town.steps(at.lng, at.lat); labels.me = { x, y, heading }; }
+    if (labels) { const [x, y] = town.steps(at.lng, at.lat); labels.me = { x, y, heading }; town.me = [x, y]; }
     let still = at.done;
     if (following && !busy && !cut && !pressing() && mode === 'near') {
       const ease = 1 - Math.exp(-dt / 700), off_ = heading == null ? 0 : shortest(heading - turn), goal = me?.speed > 14 ? 15.7 : me?.speed > 8 ? 16.1 : 16.5;
@@ -328,6 +348,8 @@ export async function setupMap(box, places = [], hooks = {}) {
   map.getCanvasContainer().addEventListener('wheel', touched, { capture: true, passive: true });
 
   city.show = show;
+  // Puts a look on. calm: without its opening moment.
+  city.wear = (next, quiet = false) => { look = next; town?.wear(next, quiet || calm.matches); themed = ''; show(); };
   city.me = fix => {
     const t = performance.now(), at = where(t), first = !leg, moved = me ? Math.hypot((fix.lng - me.lng) * 111290, (fix.lat - me.lat) * 110600) : 0;
     // Parked: the position still wanders a few metres. The map stays put, so the phone can rest.
@@ -362,6 +384,7 @@ export async function setupMap(box, places = [], hooks = {}) {
   }
   function follow() { clearTimeout(back); following = true; aim = null; if (picked) { picked = null; show(); } tell(); }   // a name you tapped goes back to normal
   city.back = () => { stopSwoop(); follow(); settle(); };
+  city.free = () => { clearTimeout(back); stopSwoop(); token++; following = false; tell(); };   // the camera stays where the page puts it
   city.view = v => { mode = v === 'town' ? 'town' : 'near'; city.back(); };
   city.tilt = on => { tilted = !!on; if (town) { town.shadows = tilted; } city.back(); };
 
