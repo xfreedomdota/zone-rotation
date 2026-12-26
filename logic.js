@@ -3,9 +3,8 @@ const MIN = 60000;
 const DAY = 24 * 60 * MIN;
 export const NEAR_MIN = 10;      // alert when a place is about this many minutes away
 export const PLACE_KM = 0.6;     // alert about a tricky place when this close
-const AFTER_MIN = 30;            // crowds may still be leaving for this long
+const AFTER_MIN = 30;            // an event stays in the list this long after its end: people are still leaving
 const NIGHT_OUT = 21, DAWN = 6;  // a night out starts at 9 pm or later, and is over by 6 am (a guess: Marquee closes at 6)
-const QUIET_UNTIL = 9;           // an event with no time listed doesn't beep before 9 am (a guess)
 const QUIET_MIN = 3;             // at least this long between two boxes about events
 
 export const sgDate = d => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
@@ -61,16 +60,23 @@ export function highlights(events, now) {
 }
 
 export function phase(o, now) {
-  if (o.start && now < o.start) return o.start - now <= 60 * MIN ? 'soon' : 'later';
+  if (o.start && now < o.start) return 'later';
   if (!o.start || !o.end) return 'today';
-  if (now >= o.end) return 'leaving';
+  if (now >= o.end) return 'over';
   return o.end - now <= 30 * MIN ? 'ending' : 'on';
 }
+
+// It has started, and as far as we know it isn't over yet. Only these light up on the map, and only these get an alert.
+export const ongoing = (o, now) => !!o.start && ['today', 'on', 'ending'].includes(phase(o, now));
 
 // Dark colours from 7 pm to 7 am.
 export const isNight = d => sgHour(d) >= 19 || sgHour(d) < 7;
 
-export const fmt = d => d.toLocaleTimeString('en-SG', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Singapore' }).replace(':00', '');
+// "10:30 pm" and "11 pm". Written by hand, because an iPhone's own way is "11 PM".
+export function fmt(d) {
+  const h = sgHour(d), m = d.getUTCMinutes();
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
+}
 
 // Runs for a week or more, so it isn't news every night.
 export const longRun = e => !e.days && addDays(e.from, 6) <= e.to;
@@ -79,8 +85,8 @@ export function timeText(o, now) {
   const p = phase(o, now);
   const about = o.endEstimated ? 'about ' : '', from = o.startEstimated ? 'about ' : '';
   if (p === 'today') return o.start ? `Started ${from}${fmt(o.start)}, end time not known` : 'On today, times not known';
-  if (p === 'leaving') return `Ended ${about}${fmt(o.end)}`;
-  if (p === 'soon' || p === 'later') return o.end ? `${from}${fmt(o.start)} to ${about}${fmt(o.end)}`.replace(/^a/, 'A') : `Starts ${from}${fmt(o.start)}`;
+  if (p === 'over') return `Ended ${about}${fmt(o.end)}`;
+  if (p === 'later') return o.end ? `${from}${fmt(o.start)} to ${about}${fmt(o.end)}`.replace(/^a/, 'A') : `Starts ${from}${fmt(o.start)}`;
   return `Ends ${about}${fmt(o.end)}`;
 }
 
@@ -94,13 +100,9 @@ export function dueAlerts({ me, now, events, places, said }) {
     out.push({ key, title: place.name, lines: [place.note] });
   }
   for (const o of highlights(events, now)) {
-    const place = places[o.place];
-    const p = phase(o, now);
-    if (!place || p === 'later') continue;
-    if (longRun(o) && p !== 'ending' && p !== 'leaving') continue;
-    if (!o.start && sgHour(now) < QUIET_UNTIL) continue;
-    const mins = driveMin(me, place);
-    const key = `${o.key}|${p === 'ending' || p === 'leaving' ? 'end' : 'on'}`;
+    const place = places[o.place], ending = phase(o, now) === 'ending';
+    if (!place || !ongoing(o, now) || longRun(o) && !ending) continue;
+    const mins = driveMin(me, place), key = `${o.key}|${ending ? 'end' : 'on'}`;
     if (mins > NEAR_MIN || said.has(key)) continue;
     close.push({ far: km(me, place), event: o, key, title: o.name, lines: [[`${place.name}.`, `${timeText(o, now)}.`], `About ${mins} min away.`, place.note].filter(Boolean) });
   }

@@ -1,7 +1,7 @@
 /* The phone version: a second phone in a holder, 60 to 70 cm away, upright or sideways, nothing to operate.
    Counts on every screen that is smaller than 1000 by 560 (see the two links in index.html). Only the mobile designer writes here.
    What both versions share is in style.css. The PC version is pc.css. */
-:root{--view:50dvh;--side:clamp(320px,43vw,400px);--lap:18px;--curve:20px;
+:root{--view:50dvh;--side:clamp(320px,43vw,400px);--lap:18px;--curve:20px;--strip:36px;--safe:env(safe-area-inset-bottom);
   --size-name:1.125rem;--size-min:1.7rem;--size-unit:.875rem;--size-place:.9375rem;--size-when:1.0625rem;--size-box:1.0625rem;--size-head:1.25rem;--row-top:5px}
 /* The switch "Bigger letters" in the filter puts the class big on <html>. From 65 cm, names and times then look at least 12 arc minutes tall
    and the minutes 20. ISO 15008 has a rule for screens in cars, but it costs money, so these numbers are an estimate. */
@@ -10,13 +10,26 @@ html.big{--size-name:1.3125rem;--size-min:2rem;--size-unit:1rem;--size-place:1.0
 /* The map on top, the sheet over its lower edge */
 html.no-map{--view:92px}   /* without a map the list gets the room */
 main{display:grid;height:100dvh;grid-template:var(--view) minmax(0,1fr) / 100%}
-#view{position:relative;min-width:0;min-height:0}
+#view{grid-area:1/1;position:relative;min-width:0;min-height:0}
 #map{height:100%;--over:var(--lap)}   /* the map keeps its names above the part the sheet covers */
 #nomap{position:absolute;inset:0 0 var(--lap);display:grid;place-content:center;padding:0 32px;text-align:center;color:var(--mute)}
-#sheet{position:relative;z-index:1;margin-top:calc(var(--lap)*-1);overflow:hidden;background:var(--sheet);border-radius:var(--curve) var(--curve) 0 0;box-shadow:0 0 0 1px var(--line),0 -4px 18px #0a141e29}
-#home,#filter,#types,#one,#welcome{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--sheet)}
+#sheet{grid-area:2/1;position:relative;z-index:1;margin-top:calc(var(--lap)*-1);overflow:hidden;background:var(--sheet);border-radius:var(--curve) var(--curve) 0 0;box-shadow:0 0 0 1px var(--line),0 -4px 18px #0a141e29}
+#home,#filter,#types,#one,#welcome{position:absolute;inset:0;display:flex;flex-direction:column;border-radius:inherit;background:var(--sheet)}
 #types .scroll{padding-inline:16px}
 #tools{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;display:grid;gap:10px}
+
+/* The list slides off the map and back, see slide.js. On <html>: full = the map reaches under the list, held = a finger has the list, away = only its edge is left, with the arrow. */
+#grip{position:absolute;z-index:4;top:0;left:50%;width:80px;height:60px;margin-left:-40px;padding:6px 0;border:0;border-radius:14px;background:none;color:var(--edge)}
+#grip svg{width:40px;height:12px;margin:0 auto auto;stroke-width:4}
+#grip:focus-visible{outline-offset:-3px}
+header,#grip{touch-action:none;-webkit-user-select:none;user-select:none}   /* here every pull is for the list */
+.full #view{grid-area:1/1/-1/-1}
+.away #sheet{transform:translateY(calc(100% - var(--strip) - var(--safe)))}
+.away #grip{left:0;width:100%;height:calc(var(--strip) + var(--safe));margin:0}
+.away #grip svg{transform:translateY(6px) scaleY(-1)}
+[data-look=daylight]:not(.away) #sheet:not(.told)>#grip{color:#9fb0bc}   /* it's on the dark band there */
+.away:not(.held) :is(#home,#filter){visibility:hidden;opacity:0;transition:opacity .3s .1s,visibility 0s .4s}
+.away #map{--over:var(--strip);--more:var(--safe)}
 
 /* What counts right now fits on the first screen: rain, the nearest road trouble, then the events, nearest first.
    The other road trouble is on the map and in its own list. */
@@ -38,10 +51,24 @@ main{display:grid;height:100dvh;grid-template:var(--view) minmax(0,1fr) / 100%}
 #types,#one{bottom:var(--box,0px)}   /* and its list ends above the box. --box is how tall the box is, from app.js */
 .note{font-size:var(--size-box);line-height:1.3;box-shadow:0 1px 7px #0a141e66}   /* a small shadow, because #notes cuts it off 8 px outside the box */
 .note b{font-size:var(--size-head);line-height:1.15;margin-bottom:2px}
+.note{margin-top:18px}   /* the arrow stays in sight above it, and the line with the date makes room */
+.told #home header{opacity:0}
+.told #grip{height:18px}
+#filter:not([hidden])~#notes .note{margin-top:8px}
+/* With the list away it stands on the edge that's left */
+.full #sheet.told{overflow:visible}
+.away #notes#notes{top:0;bottom:auto;transform:translateY(-100%)}
+.away #notes .note{margin-top:8px}
+.away .told #grip{height:calc(var(--strip) + var(--safe))}
 /* All the closed roads of one night are a long text. It runs under the sign and never gets bigger, so every road is on the screen at once. */
 .note.long{display:flow-root;padding-block:9px 10px;font-size:1.0625rem;line-height:1.25}
 .note.long .disc{float:left;margin:2px 12px 4px 2px}
 .note.long b{font-size:1.25rem}
+
+@media(prefers-reduced-motion:no-preference){
+  #grip svg{transition:transform .3s}
+  .full :is(#notes,#tools){transition:transform .5s cubic-bezier(.32,.72,0,1)}   /* together with the list, see slide.js */
+}
 
 /* A finger gets an answer the moment it lands. A double tap doesn't zoom the page, two fingers still do. */
 html{touch-action:manipulation}
@@ -63,15 +90,27 @@ html{touch-action:manipulation}
 /* Sideways, the list is a panel on the right, wide enough for the big letters. The map stays as big as it is upright.
    An iPhone keeps its camera and rounded corners clear with the safe-area sizes. */
 @media(orientation:landscape){
-  :root{--side:calc(clamp(320px,43vw,400px) + env(safe-area-inset-right))}
+  :root{--side:calc(clamp(320px,43vw,400px) + env(safe-area-inset-right));--safe:env(safe-area-inset-right)}
   main{grid-template:100% / minmax(0,1fr) var(--side)}
-  #sheet{margin:0 0 0 calc(var(--lap)*-1);border-radius:var(--curve) 0 0 var(--curve)}
+  #sheet{grid-area:1/2;margin:0 0 0 calc(var(--lap)*-1);border-radius:var(--curve) 0 0 var(--curve)}
   #home,#filter,#welcome,#notes{right:env(safe-area-inset-right)}
   #map{--over:env(safe-area-inset-bottom);--over-left:env(safe-area-inset-left);--over-right:var(--lap)}   /* the map runs under the camera, its names don't */
   #nomap{inset:0 var(--lap) 0 0}
   #tools{right:calc(12px + var(--lap))}
   header{min-height:52px;padding-block:4px}
-  .note{margin-top:4px}   /* as high as the Filter button, so the button doesn't stick out above it */
+  .note{margin-top:4px}
+  /* The list goes to the right, so its arrow stands at the left end of the top line and points there. The round buttons go along. */
+  header{padding-left:52px}
+  #grip{left:4px;width:48px;height:52px;margin:0;padding:0}
+  #grip svg{margin:auto;transform:rotate(-90deg)}
+  .told:not(.away *) #grip{visibility:hidden}   /* the box covers it */
+  .full #tools{right:calc(12px + var(--lap) + var(--side))}
+  .away #tools{transform:translateX(calc(var(--lap) + var(--side) - var(--strip) - var(--safe)))}
+  .away #sheet{transform:translateX(calc(100% - var(--strip) - var(--safe)))}
+  .away #grip{left:0;width:calc(var(--strip) + var(--safe));height:100%;padding:0 var(--safe) 0 0}
+  .away #grip svg{transform:rotate(90deg)}
+  .away #map{--over:env(safe-area-inset-bottom);--more:0px;--over-right:var(--strip);--more-right:var(--safe)}
+  .away #notes#notes{transform:translateX(-100%)}
   .typing #sheet{left:auto;width:var(--side)}
 }
 @media(max-width:389px){html.big{--size-name:1.25rem;--size-when:1.1875rem}}   /* so the longest time, "About 10:30 pm to about 3:30 am", stays on one line */

@@ -1,5 +1,5 @@
 // Pure helpers for the screen around the map. No page, no GPS. Tested in screen-logic.test.mjs.
-import { km, fmt } from './logic.js?v=38425883';
+import { km, fmt } from './logic.js?v=172907ea';
 
 export const KINDS = ['club', 'bar', 'food', 'mall', 'hotel', 'condo', 'landmark', 'caltex'];   // the kinds of place in town/places.json
 export const TYPES = ['event', ...KINDS, 'road', 'rain', 'number'];                    // everything the filter can switch on or off
@@ -77,6 +77,10 @@ export function rainText({ zones, soon }, me, here) {
   const wet = sorted(zones ?? [], me), next = soon.filter(s => !wet.some(z => z.id === s.id));
   return { nearest: wet[0], now: wet.length ? rainNow(wet, here) : '', soon: next.length ? rainLater(next, here, wet.length > 0) : '' };
 }
+
+// You let go of the list while pulling it off the map. Does it go? A quick flick decides, otherwise which end is nearer. `at` is how far it's off already, `all` is the whole way,
+// `speed` is in pixels per millisecond, and `was` says where it started. It takes a bit less than half of the way to change that.
+export const slidesOff = ({ at, all, speed, was }) => Math.abs(speed) > 0.5 ? speed > 0 : at > all * (was ? 0.6 : 0.4);
 
 // Search: every word typed must be somewhere in the text, in any order. Capitals, accents and dots don't matter.
 // Short forms people say work too: "mbs" finds Marina Bay Sands.

@@ -1,9 +1,10 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=38425883';
-import * as N from './screen-logic.js?v=38425883';
-import * as C from './closures.js?v=38425883';
-import { ICONS } from './labels.js?v=38425883';   // the same icons as on the map
+import * as Z from './logic.js?v=172907ea';
+import * as N from './screen-logic.js?v=172907ea';
+import * as C from './closures.js?v=172907ea';
+import { ICONS } from './labels.js?v=172907ea';   // the same icons as on the map
+import { slider } from './slide.js?v=172907ea';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -15,15 +16,6 @@ const now = () => new Date();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), mouse = matchMedia('(hover:hover) and (pointer:fine)');
 const WIDE = matchMedia('(min-width:1000px) and (min-height:560px)');   // the PC version. The same line as in index.html
-
-// Designs to compare: add ?look=cockpit (or radar, neon, daylight) to the address. The first three are dark all day.
-const DARK = ['cockpit', 'radar', 'neon'], look = new URLSearchParams(location.search).get('look');
-if ([...DARK, 'daylight'].includes(look)) {
-  page.dataset.look = look;
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = `themes/${look}.css?v=38425883`;
-  css.onload = () => draw();   // map colours come from the design
-  document.head.append(css);
-}
 
 /* ---------- small tools ---------- */
 
@@ -37,6 +29,18 @@ function icon(d, box = 16) {
 const saved = (key, where = 'localStorage') => { try { return JSON.parse(window[where].getItem(key)); } catch { return null; } };
 const save = (key, value, where = 'localStorage') => { try { window[where].setItem(key, JSON.stringify(value)); } catch { /* not remembered */ } };
 page.classList.toggle('big', saved('zone-big') === true);   // bigger letters (sizes in mobile.css). Set before the first list is drawn, so nothing jumps
+// The design (themes/). You pick it on the first screen or in the filter, and it's remembered. ?look=cockpit in the address does the same, for this time only.
+const LOOKS = ['standard', 'cockpit', 'radar', 'neon', 'daylight'], DARK = ['cockpit', 'radar', 'neon'];   // these three are dark all day
+let look = [new URLSearchParams(location.search).get('look'), saved('zone-look')].find(x => LOOKS.includes(x)) ?? 'standard';
+function wear() {
+  page.dataset.look = look;
+  for (const b of $('looks').querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === look);
+}
+for (const b of $('looks').querySelectorAll('button')) b.onclick = () => {
+  look = b.value; save('zone-look', look); wear(); draw();   // the map takes its colours from the design too
+  const url = new URL(location); url.searchParams.delete('look'); history.replaceState(null, '', url);
+};
+wear();
 // One line above the list, only when something isn't working. Silence means it is.
 let news = ['', false];
 const status = (text, bad = false) => { news = [text, bad]; drawStatus(); };
@@ -88,17 +92,21 @@ $('follow').onclick = () => view === 'town' ? city.view('near') : city.back();
 $('town').onclick = () => city.view($('town').getAttribute('aria-pressed') === 'true' ? 'near' : 'town');   // only lit while you really see the whole town
 $('tilt').onclick = () => city.tilt($('tilt').getAttribute('aria-pressed') !== 'true');
 matchMedia('(orientation: landscape)').addEventListener('change', () => draw());   // the sheet covers another edge of the map
-WIDE.addEventListener('change', () => { filtering = !!open; arrange(); draw(); });   // a list you're looking at stays open in the other version
+WIDE.addEventListener('change', () => { sheet.stop(); filtering = !!open; arrange(); draw(); });   // a list you're looking at stays open in the other version
+
+// On a phone the list slides off the map: pull it down, or tap its arrow. An alert still comes up while it's away.
+const away = () => page.classList.contains('away');
+const sheet = slider({ sheet: $('sheet'), grip: $('grip'), map: () => city, ready: () => running && !WIDE.matches && !page.classList.contains('typing') && (!!city || away()), done: () => remember() });
 
 // Two versions, one set of parts. On a PC everything is open next to each other, on a phone it's one thing at a time.
 function arrange() {
-  const pc = WIDE.matches, list = $('one');
+  const pc = WIDE.matches, one = $('one');
   $('home').inert = !pc && (!running || filtering);
   $('tools').hidden = !city || !pc && !running; $('follow').hidden = !running; $('list').tabIndex = pc ? -1 : 0;   // on a PC its two halves scroll, not the list itself
   $('filter').hidden = !pc && !filtering; $('filter').setAttribute('role', pc ? 'region' : 'dialog'); $('open').setAttribute('aria-expanded', filtering);
-  $('types').hidden = !pc && !!open; list.hidden = !open;
+  $('types').hidden = !pc && !!open; one.hidden = !open; $('grip').hidden = pc || !running || !city && !away();
   const under = pc && open ? legend.get(open).li : $('filter');   // on a PC a type's list opens under its own row
-  if (list.parentElement !== under) { const at = document.activeElement; under.append(list); if (list.contains(at)) at.focus({ preventScroll: true }); }
+  if (one.parentElement !== under) { const at = document.activeElement; under.append(one); if (one.contains(at)) at.focus({ preventScroll: true }); }
   for (const [k, r] of legend) if (k !== 'number') pc ? r.b.setAttribute('aria-expanded', open === k) : r.b.removeAttribute('aria-expanded');
 }
 
@@ -113,12 +121,12 @@ const loadPlaces = async () => {
   places = N.cleanPlaces(await r.json()); city?.setPlaces(places); draw();
 };
 async function openMap() {
-  const file = import('./map.js?v=38425883'); file.catch(() => {});
+  const file = import('./map.js?v=172907ea'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
   try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks); } catch { /* same as no map */ }
   $('nomap').hidden = !!city; arrange();
-  if (!city) { $('nomap').textContent = 'The map can\'t load right now. The list and alerts still work.'; page.classList.add('no-map'); }
+  if (!city) { $('nomap').textContent = 'The map can\'t load right now. The list and alerts still work.'; page.classList.add('no-map'); page.classList.remove('full', 'away'); }
   city?.setPlaces(places);
   if (fix) city?.me(fix);
   draw();
@@ -133,7 +141,7 @@ function goTo(key, spot) {
 
 const ROAD = { block: 'Road block', works: 'Road works', accident: 'Accident', other: 'Road trouble' };
 const dayName = d => Z.at(d, '12:00').toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
-const isLater = (o, t) => ['soon', 'later'].includes(Z.phase(o, t));
+const isLater = (o, t) => Z.phase(o, t) === 'later';
 
 // Every list uses the same row. Tapping it flies the map there.
 function row({ key, mark, name, info, end, spot, then }) {
@@ -157,7 +165,7 @@ const distance = km => km === undefined ? null : el('span', N.farText(km), 'dist
 const spotOf = o => { const p = data.places[o.place]; return { lat: p.lat, lng: p.lng, name: o.short ?? o.name, kind: 'event' }; };
 function eventRow(o, t) {
   const place = data.places[o.place];
-  return row({ key: o.key, mark: o.start && !isLater(o, t) ? 'on' : 'later', name: o.name, end: minutes(place), spot: spotOf(o),
+  return row({ key: o.key, mark: Z.ongoing(o, t) ? 'on' : 'later', name: o.name, end: minutes(place), spot: spotOf(o),
     info: [[place.name], [o.start && Z.timeText(o, t), 'when'], [place.note, 'more']] });
 }
 const roadRow = r => row({ key: `road|${r.id}`, mark: 'road', name: ROAD[r.type], info: [[r.text]], end: distance(r.km), spot: { lat: r.lat, lng: r.lng, name: ROAD[r.type], kind: 'road' } });
@@ -172,10 +180,10 @@ function group(title, rows, tag = 'h2') {
   return [el(tag, title), ul];
 }
 function drawToday(list, t) {
-  const later = list.filter(o => isLater(o, t)), unknown = list.filter(o => !o.start), on = list.filter(o => o.start && !isLater(o, t));
+  const later = list.filter(o => isLater(o, t)), unknown = list.filter(o => !o.start), on = list.filter(o => Z.ongoing(o, t)), over = list.filter(o => Z.phase(o, t) === 'over');
   // Nearest first once we know where you are, otherwise the first to finish.
   on.sort((a, b) => me ? Z.km(me, data.places[a.place]) - Z.km(me, data.places[b.place]) : (a.end ?? Infinity) - (b.end ?? Infinity));
-  const rows = [['On now', on], ['Later today', later], ['Today, no time listed', unknown]].flatMap(([title, some]) => group(title, some.map(o => eventRow(o, t))));
+  const rows = [['On now', on], ['Just ended', over], ['Later today', later], ['Today, no time listed', unknown]].flatMap(([title, some]) => group(title, some.map(o => eventRow(o, t))));
   fill($('today'), rows.length ? rows : [el('p', loaded ? 'Nothing on the list for today.' : loaded === null ? 'The list didn\'t load. Trying again…' : 'Loading today\'s events…', 'empty')]);
 }
 function drawRoads() {
@@ -210,8 +218,8 @@ function draw() {
   drawRain(); drawToday(list, t); drawRoads(); drawWeek(day); drawFilter(list);
   city?.show({ off, night, rain: rain().zones ?? [], closed: shut.flatMap(n => n.lines),
     roads: [...shut.filter(n => n.lines.length).map(n => ({ id: n.id, lat: n.lat, lng: n.lng, name: N.closedName(n) })), ...(freshRoads() ?? []).map(r => ({ id: r.id, lat: r.lat, lng: r.lng, name: ROAD[r.type] }))],
-    // A long run with no times stays in the list only.
-    events: list.filter(o => o.start || !Z.longRun(o)).map(o => { const p = data.places[o.place]; return { id: o.id, place: o.place, name: o.name, short: o.short, on: !!o.start && !isLater(o, t), lat: p.lat, lng: p.lng, radius: p.radius, min: me ? Z.driveMin(me, p) : null }; }) });
+    // Only what's going on right now is on the map. The rest is in the list.
+    events: list.filter(o => Z.ongoing(o, t)).map(o => { const p = data.places[o.place]; return { id: o.id, place: o.place, name: o.name, short: o.short, lat: p.lat, lng: p.lng, radius: p.radius, min: me ? Z.driveMin(me, p) : null }; }) });
 }
 
 /* ---------- the filter: one row per type, like the legend in a game ---------- */
@@ -333,7 +341,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=38425883').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=172907ea').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };
@@ -405,7 +413,7 @@ function note(title, lines, cls, shut, also) {
 // While a box is up the list starts right below it, so no line sticks out half hidden. If you had scrolled, what you were reading stays put.
 new ResizeObserver(() => {
   const list = [$('now'), $('list')].find(x => getComputedStyle(x).overflowY === 'auto'), was = list.offsetTop, tall = $('notes').offsetHeight;
-  $('home').classList.toggle('told', tall > 0); $('sheet').style.setProperty('--box', `${tall}px`);
+  $('sheet').classList.toggle('told', tall > 0); $('sheet').style.setProperty('--box', `${tall}px`);
   $('home').style.setProperty('--told', `${Math.max(0, tall - $('home').firstElementChild.offsetHeight)}px`);
   if (list.scrollTop) list.scrollTop += list.offsetTop - was;
 }).observe($('notes'));
@@ -493,11 +501,12 @@ async function keepAwake() {
   try { screenOn = await navigator.wakeLock.request('screen'); } catch { screenOn = null; }
 }
 // An iPhone may reload the page by itself when it runs short of memory. In the middle of a drive it then carries on, and knows which alerts you've had.
-const remember = () => { if (running) save('zone-on', { at: Date.now(), said: [...said] }, 'sessionStorage'); };
+const remember = () => { if (running) save('zone-on', { at: Date.now(), said: [...said], away: away() }, 'sessionStorage'); };
 function carryOn() {
   const was = saved('zone-on', 'sessionStorage'), again = performance.getEntriesByType('navigation')[0]?.type;
   if (!['reload', 'back_forward'].includes(again) || !was || !(Date.now() - was.at < 4 * 60 * MINUTE)) return;
   if (Array.isArray(was.said)) for (const key of was.said) if (typeof key === 'string') said.add(key);
+  if (was.away === true) { page.classList.add('full', 'away'); $('grip').setAttribute('aria-expanded', 'false'); }
   start();
 }
 // Fresh rain, road trouble and events, a fresh position, sound and a screen that stays on: when you come back to the app, or back online.
@@ -513,7 +522,7 @@ function start() {
   if (running) return;
   running = true;
   openSound();
-  $('welcome').hidden = true; arrange(); $('date').focus({ preventScroll: true });
+  $('types').querySelector('.scroll').append($('looks')); $('welcome').hidden = true; arrange(); $('date').focus({ preventScroll: true });
   followGPS(); remember(); keepAwake(); draw();
 }
 // Our own list, plus what the event finder (feed.json) and the club news (clubs.json) found, and the planned road closures. Only our own list has to be there.

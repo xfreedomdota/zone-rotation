@@ -238,7 +238,29 @@
    "to": "2026-12-27",
    "start": "16:00",
    "end": "23:00",
-   "source": "https://www.harpersbazaar.com.sg/lifestyle/things-do-weekend"
+   "source": "https://worldchristmasmarket.org/"
+  },
+  {
+   "id": "market3",
+   "name": "World Christmas Market",
+   "short": "Xmas Market",
+   "place": "fort",
+   "from": "2026-12-28",
+   "to": "2026-12-30",
+   "start": "17:00",
+   "end": "23:00",
+   "source": "https://worldchristmasmarket.org/"
+  },
+  {
+   "id": "market4",
+   "name": "World Christmas Market",
+   "short": "Xmas Market",
+   "place": "fort",
+   "from": "2026-12-31",
+   "to": "2026-12-31",
+   "start": "16:00",
+   "end": "01:00",
+   "source": "https://worldchristmasmarket.org/"
   },
   {
    "id": "market2",
@@ -249,7 +271,7 @@
    "to": "2027-01-03",
    "start": "16:00",
    "end": "23:00",
-   "source": "https://www.harpersbazaar.com.sg/lifestyle/things-do-weekend"
+   "source": "https://worldchristmasmarket.org/"
   },
   {
    "id": "starxmas",

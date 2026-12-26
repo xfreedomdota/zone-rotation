@@ -1,7 +1,7 @@
 /* Colours of the map. map.js reads these, so a design only has to change the variables.
    One colour per type everywhere: map, list and filter. Yellow is only ever an event.
    The type colours were picked by a small search, so they stay different for colour-blind drivers too. */
-:root{
+:root,[data-look=standard]{
   --event:#ffbe2e;--club:#5b16b8;--bar:#da1ca1;--food:#b46200;--mall:#007878;--hotel:#1a63ea;--condo:#6d4e38;--landmark:#1b394c;--caltex:#125c00;--trouble:#b30105;--on-type:#fff;--on-event:#12202b;
   --land:#e6eae7;--park:#cbe2bd;--wood:#b9d7a9;--sand:#efe5cb;--pitch:#b5d8a5;--water:#9fcfee;
   --road:#fff;--road-edge:#c6cfd3;--lane:#d5dcdf;--highway:#8e99a2;--highway-edge:#737e87;--arrow:#93a1aa;--name:#43515b;--name-halo:#ffffffe6;

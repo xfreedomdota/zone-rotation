@@ -1,7 +1,7 @@
 /* The screen around the map: one quiet sheet, so the live city above it is the only loud thing.
    Round things can be tapped, flat things are information. Yellow only ever means an event.
    Every colour is a variable in the next two blocks, so a design only has to change those. Type colours are in map.css. */
-:root{color-scheme:light;
+:root,[data-look=standard]{color-scheme:light;
   --sheet:#fff;--ink:#12202b;--mute:#4c5b66;--line:#d9e0e4;--press:#edf1f4;--edge:#74838e;
   --go:#00623b;--on-go:#fff;--go-ink:#00623b;--warn:#9a3412;
   --event-edge:#7a4b00;--event-pale:#fff3d6;
@@ -48,7 +48,7 @@ h1:focus{outline:0}
 #open svg{width:22px;height:22px}
 #status{flex:none;padding:0 16px 6px;font-size:.9375rem;color:var(--mute)}
 #status.bad{color:var(--warn);font-weight:600}
-.told>p{display:none}   /* a message box is up: the list starts below it, and this waits */
+.told #home>p{display:none}   /* a message box is up: the list starts below it, and this waits */
 
 /* Lists */
 h2{font:600 1.0625rem/1.25 var(--soft);color:var(--go-ink);padding:10px 16px 2px}
@@ -127,6 +127,16 @@ li+li>.row:has(>.mark)::before{left:47px}
 .switch[aria-pressed=true] i::after{top:2px;left:22px;width:20px;height:20px;background:var(--on-go)}
 .switch:focus-visible{outline-offset:-3px;border-radius:14px}
 .kind:focus-visible{outline-offset:-2px;border-radius:10px}
+
+/* The designs to choose from: on the first screen, and later at the end of the filter */
+#looks{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#looks .parts{position:absolute;width:0;height:0}
+#looks button{padding:0;border:0;background:none;font:500 .8125rem/1.3 var(--face);text-align:center}
+#looks button svg{width:100%;height:auto;margin-bottom:5px;border-radius:9px;stroke:none;box-shadow:0 0 0 1px var(--edge)}
+#looks [aria-pressed=true]{font-weight:700}
+#looks [aria-pressed=true] svg{outline:3px solid var(--go-ink);outline-offset:2px}
+#looks button:focus-visible{outline-offset:5px;border-radius:9px}
+#types #looks{padding:20px 0 4px}
 
 /* Every place of one type */
 #back{width:44px;padding:0 3px 0 0}

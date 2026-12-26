@@ -1,14 +1,15 @@
 // The map: ground and roads (MapLibre with free OpenFreeMap tiles), the 3D town (town3d.js), the names (labels.js)
 // and the camera, which follows you like a car's navigation: tilted, looking the way you drive.
-import { Town, hex } from './town3d.js?v=38425883';
-import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=38425883';
-import { cutOut } from './edge.js?v=38425883';
-import { KINDS, keepTrying } from './screen-logic.js?v=38425883';
+import { Town, hex } from './town3d.js?v=172907ea';
+import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=172907ea';
+import { cutOut } from './edge.js?v=172907ea';
+import { KINDS, keepTrying } from './screen-logic.js?v=172907ea';
 
 const HOLD = 30000;                     // after a touch, the map waits this long before it follows you again
 const START = { lng: 103.8545, lat: 1.2895 };   // Marina Bay, until the phone knows where you are
-const FLAT = { top: 0, bottom: 0, left: 0, right: 0 }, OPENING = { center: [START.lng, START.lat], zoom: 15.2, pitch: 58, bearing: -24 };   // what you see first
+const OPENING = { center: [START.lng, START.lat], zoom: 15.2, pitch: 58, bearing: -24 };   // what you see first
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const angle = wider => 2 * Math.atan(wider / 3) * 180 / Math.PI;   // the map's lens in degrees. 1 is MapLibre's usual one
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const smooth = x => x * x * (3 - 2 * x);
 const nothing = { type: 'FeatureCollection', features: [] };
@@ -53,10 +54,9 @@ function layers(c) {
     ...ROADS.map(([id, classes, m, min, , color, from]) => ({ id, type: 'line', ...town(road[0]), minzoom: from, filter: [...road[1], cls(...classes)], layout: line, paint: { 'line-color': c(color), 'line-width': wide(m, min) } })),
     { id: 'lanes', type: 'line', ...town(road[0]), minzoom: 15.6, filter: [...road[1], cls('motorway', 'trunk', 'primary', 'secondary', 'tertiary'), not('ramp', 1)], paint: { 'line-color': c('--lane'), 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 15, 0.7, 19, 5], 'line-dasharray': [5, 7] } },
     { id: 'rain', type: 'fill', source: 'rain', paint: { 'fill-color': c('--rain'), 'fill-opacity': 0.13 } },
-    { id: 'area', type: 'fill', source: 'areas', paint: { 'fill-color': c('--event'), 'fill-opacity': ['case', ['get', 'on'], 0.16, 0.06] } },
-    { id: 'area-on', type: 'line', source: 'areas', filter: ['get', 'on'], layout: line, paint: { 'line-color': c('--event'), 'line-width': 3 } },
-    { id: 'area-later', type: 'line', source: 'areas', filter: ['!', ['get', 'on']], paint: { 'line-color': c('--event'), 'line-width': 2.5, 'line-dasharray': [2, 1.6] } },
-    // Planned road closures: solid is closed now, dashed closes soon, like with events.
+    { id: 'area', type: 'fill', source: 'areas', paint: { 'fill-color': c('--event'), 'fill-opacity': 0.16 } },
+    { id: 'area-edge', type: 'line', source: 'areas', layout: line, paint: { 'line-color': c('--event'), 'line-width': 3 } },
+    // Planned road closures: solid is closed now, dashed closes soon.
     { id: 'closed-later', type: 'line', source: 'closed', filter: ['!', ['get', 'on']], paint: { 'line-color': c('--trouble'), 'line-width': wide(6, 2), 'line-dasharray': [2, 1.6] } },
     { id: 'closed', type: 'line', source: 'closed', filter: ['get', 'on'], layout: line, paint: { 'line-color': c('--trouble'), 'line-width': wide(12, 3) } },
     { id: 'arrows', type: 'symbol', ...town(road[0]), minzoom: 15.4, filter: [...road[1], ['==', ['get', 'oneway'], 1], cls('primary', 'secondary', 'tertiary', 'minor')], layout: { 'symbol-placement': 'line', 'symbol-spacing': 130, 'icon-image': 'arrow', 'icon-size': 0.5, 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true }, paint: { 'icon-opacity': 0.9 } },
@@ -95,11 +95,19 @@ export async function setupMap(box, places = [], hooks = {}) {
   } catch { return null; }   // no 3D graphics on this phone
   await new Promise(ok => { if (map.isStyleLoaded()) ok(); else map.once('styledata', ok); });
   pictures(map, c);
+  // With a wide lens MapLibre shows less detail in the distance, and works all the roads out again. Ours only gets wide while the list slides, see lens(), so it does here
+  // what it does with its usual lens: the same detail everywhere, and less in the distance only when the map is tilted by more than 60 degrees.
+  function steady() {
+    map.setSourceTileLodParams(9.314, 3, 'town');   // its own usual numbers
+    const ground = map.getSource('town'), detail = ground.calculateTileZoom;
+    ground.calculateTileZoom = (zoom, flat, high, middle) => map.getPitch() > 60 ? detail(zoom, flat, high, middle, angle(1)) : zoom;
+  }
+  steady();
   // While street names fade in or out, MapLibre wants to draw every time the screen refreshes, 60 to 120 times a second. 30 is enough and keeps the phone cool.
   // Only when you move the map yourself, or it flies, it draws as fast as it can.
-  const paint = map.triggerRepaint.bind(map); let asked = 0, soon = 0;
+  const paint = map.triggerRepaint.bind(map); let asked = 0, soon = 0, gliding = 0;
   map.triggerRepaint = () => {
-    const left = map.isMoving() ? 0 : 30 - (performance.now() - asked);
+    const left = map.isMoving() || gliding ? 0 : 30 - (performance.now() - asked);
     if (left > 0) { soon ||= setTimeout(() => { soon = 0; map.triggerRepaint(); }, left); return; }
     asked = performance.now(); paint();
   };
@@ -169,7 +177,7 @@ export async function setupMap(box, places = [], hooks = {}) {
   // The phone may drop the page's graphics while it's in the background. MapLibre rebuilds its own layers; the town goes back in here.
   let lost = false, gone = 0;
   map.on('webglcontextlost', () => { lost = true; clearTimeout(gone); gone = setTimeout(() => hooks.gone?.(true), 10000); });
-  map.on('webglcontextrestored', () => map.once('style.load', () => { lost = false; clearTimeout(gone); hooks.gone?.(false); pictures(map, c); if (town && !map.getLayer('town')) map.addLayer(town, 'elsewhere'); spare(helping); themed = ''; show(); start(); }));
+  map.on('webglcontextrestored', () => map.once('style.load', () => { lost = false; clearTimeout(gone); hooks.gone?.(false); pictures(map, c); steady(); if (town && !map.getLayer('town')) map.addLayer(town, 'elsewhere'); spare(helping); themed = ''; show(); start(); }));
   let now = { events: [], roads: [], closed: [], rain: [], off: new Set(), night: false }, picked = null, themed = '';
   const city = { map, setPlaces, town: null, labels: null };   // the last two come with the town
 
@@ -186,7 +194,7 @@ export async function setupMap(box, places = [], hooks = {}) {
     labels?.colors(c);
   }
 
-  /* What's on the map */
+  /* What's on the map. Events: only the ones going on right now, app.js picks them. */
   function show(next = {}) {
     now = { ...now, ...next };
     if (lost) return;
@@ -195,12 +203,12 @@ export async function setupMap(box, places = [], hooks = {}) {
     if (town) { town.lit.fill(0); town.beams = []; }
     for (const e of seen) {
       const v = info?.venues[e.place], at = v?.at ?? [e.lng, e.lat], ring = v?.shape ?? (!v && e.radius ? [circle(at, e.radius)] : null);
-      if (ring) areas.push({ type: 'Feature', properties: { on: !!e.on }, geometry: { type: 'MultiPolygon', coordinates: ring.map(r => [[...r, r[0]]]) } });
+      if (ring) areas.push({ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: ring.map(r => [[...r, r[0]]]) } });
       if (!town) continue;
       const [x, y] = town.steps(...at), high = v?.high ?? 0;
-      if (v?.lit) town.lit[v.lit] = Math.max(town.lit[v.lit], e.on ? 1 : 0.6);
-      town.beams.push({ at: [x, y], high, strong: e.on ? 0.75 : 0.3 });
-      items.push({ id: `e${e.id}`, kind: 'event', text: e.short ?? e.name, on: !!e.on, rank: e.on ? 0 : 1, x, y, high, min: e.min, place: e.place, lng: at[0], lat: at[1], event: e });
+      if (v?.lit) town.lit[v.lit] = 1;
+      town.beams.push({ at: [x, y], high, strong: 0.75 });
+      items.push({ id: `e${e.id}`, kind: 'event', text: e.short ?? e.name, on: true, rank: 0, x, y, high, min: e.min, place: e.place, lng: at[0], lat: at[1], event: e });
     }
     map.getSource('areas')?.setData({ type: 'FeatureCollection', features: areas });
     map.getSource('rain')?.setData({ type: 'FeatureCollection', features: wet.map(z => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[...z.shape, z.shape[0]]] } })) });
@@ -223,13 +231,13 @@ export async function setupMap(box, places = [], hooks = {}) {
     labels.set(items);
     map.triggerRepaint();
   }
-  // What covers the map: the edge of the sheet (--over, --over-right), an iPhone's camera when it lies on its side (--over-left),
+  // What covers the map: the list (its edge is --over or --over-right, --more is an iPhone's bar at the bottom), an iPhone's camera when it lies on its side (--over-left),
   // and the round buttons. Names and minute tags stay clear of them.
   function room() {
     if (!labels) return;
     const s = getComputedStyle(box), at = box.getBoundingClientRect();
-    const over = name => parseFloat(s.getPropertyValue(name)) || 0;
-    labels.cover = { left: over('--over-left'), right: over('--over-right'), bottom: over('--over') };
+    const over = name => parseFloat(s.getPropertyValue(name)) || 0, { w, h } = size(), part = goal ?? seen();
+    labels.cover = { left: over('--over-left'), right: over('--over-right') + over('--more-right') + w - part.w, bottom: over('--over') + over('--more') + h - part.h };
     labels.buttons = [...box.parentElement.querySelectorAll('button')].map(b => b.getBoundingClientRect()).filter(r => r.width).map(r => ({ x: r.x - at.x - 4, y: r.y - at.y - 4, w: r.width + 8, h: r.height + 8 }));
     labels.later = 0;   // place them again with the next picture
   }
@@ -240,22 +248,25 @@ export async function setupMap(box, places = [], hooks = {}) {
   map.once('idle', () => { drawn = true; });
   let mode = 'near', tilted = true, following = true, busy = 0, back = 0, me = null, leg = null, turn = 0, close = 16.5, frame = 0, last = 0, fitted = 0, token = 0;
   const tell = () => { if (labels) labels.driving = following && tilted && mode === 'near'; hooks.state?.({ following, view: mode, tilt: tilted }); };
-  const size = () => ({ w: box.clientWidth, h: box.clientHeight });
-  // You sit low on the screen, so there's more road ahead of you to see.
-  const pad = () => mode === 'near' && tilted ? { top: size().h * 0.36, bottom: 0, left: 0, right: 0 } : FLAT;
+  // The part of the map you can see, in pixels from its top left corner. null: all of it. It's less only while the list slides over the map, see stretch().
+  let win = null, goal = null;   // goal: where that is going to
+  const size = () => ({ w: box.clientWidth, h: box.clientHeight }), seen = () => win ?? size();
+  // How far the middle of the picture lies from the middle of the map. `top` moves it down: you sit low on the screen, so there's more road ahead of you to see.
+  const inset = (top = 0) => { const { w, h } = size(), part = seen(); return { top: part.h * top, bottom: h - part.h, left: 0, right: w - part.w }; };
+  const pad = () => inset(mode === 'near' && tilted ? 0.36 : 0);
   const where = t => { if (!leg) return null; const k = Math.min(1, (t - leg.from.t) / leg.ms); return { lng: leg.from.lng + (leg.to.lng - leg.from.lng) * k, lat: leg.from.lat + (leg.to.lat - leg.from.lat) * k, done: k === 1 }; };
   const shortest = d => ((d % 360) + 540) % 360 - 180;
   function camera(at) {
     if (mode === 'town') return townView();
-    if (!me) return { ...OPENING, ...(tilted ? {} : { pitch: 0, bearing: 0 }), padding: FLAT };
+    if (!me) return { ...OPENING, ...(tilted ? {} : { pitch: 0, bearing: 0 }), padding: inset() };
     return { center: [at.lng, at.lat], zoom: tilted ? close : 15.6, pitch: tilted ? 58 : 0, bearing: tilted ? turn : 0, padding: pad() };
   }
   const inTown = ([x, y]) => !info || x > info.box[0] - 0.01 && x < info.box[2] + 0.01 && y > info.box[1] - 0.01 && y < info.box[3] + 0.01;
   function townView() {
     const points = [...(me ? [[me.lng, me.lat]] : []), ...now.events.map(e => [e.lng, e.lat])].filter(inTown);
-    if (points.length < 2) return { center: [103.8475, 1.2895], zoom: 13.2, pitch: tilted ? 40 : 0, bearing: 0, padding: FLAT };
+    if (points.length < 2) return { center: [103.8475, 1.2895], zoom: 13.2, pitch: tilted ? 40 : 0, bearing: 0, padding: inset() };
     const b = points.reduce((b, p) => b.extend(p), new lib.LngLatBounds(points[0], points[0])), fit = map.cameraForBounds(b, { padding: { top: 60, bottom: 44, left: 56, right: 72 }, maxZoom: 15 });
-    return { center: fit.center, zoom: fit.zoom - (tilted ? 0.15 : 0), pitch: tilted ? 40 : 0, bearing: 0, padding: FLAT };
+    return { center: fit.center, zoom: fit.zoom - (tilted ? 0.15 : 0), pitch: tilted ? 40 : 0, bearing: 0, padding: inset() };
   }
   // While a finger or the mouse button is down on the map, the camera waits. If it kept moving, every drag and pinch would be cut off.
   let pressed = 0;
@@ -277,24 +288,25 @@ export async function setupMap(box, places = [], hooks = {}) {
     const heading = me?.heading;
     if (labels) { const [x, y] = town.steps(at.lng, at.lat); labels.me = { x, y, heading }; }
     let still = at.done;
-    if (following && !busy && !pressing() && mode === 'near') {
+    if (following && !busy && !cut && !pressing() && mode === 'near') {
       const ease = 1 - Math.exp(-dt / 700), off_ = heading == null ? 0 : shortest(heading - turn), goal = me?.speed > 14 ? 15.7 : me?.speed > 8 ? 16.1 : 16.5;
       turn += off_ * ease; close += (goal - close) * ease * 0.6;
       still &&= Math.abs(off_) < 0.4 && Math.abs(goal - close) < 0.01;
       map.jumpTo(camera(at));
     } else {
       if (!map.isMoving()) labels?.draw();   // only your arrow moved
-      if (mode === 'town' && following && !busy && !pressing() && t - fitted > 30000 && inTown([at.lng, at.lat]) && offScreen(at)) { fitted = t; settle(); }
+      if (mode === 'town' && following && !busy && !cut && !pressing() && t - fitted > 30000 && inTown([at.lng, at.lat]) && offScreen(at)) { fitted = t; settle(); }
     }
     if (!still) frame = requestAnimationFrame(step);
   }
   // Are you about to leave the part of the map that you can see?
   function offScreen(at) {
-    const { x, y } = map.project([at.lng, at.lat]), { w, h } = size(), { left, right, bottom } = labels?.cover ?? FLAT;
+    const { x, y } = map.project([at.lng, at.lat]), { w, h } = size(), { left, right, bottom } = labels?.cover ?? inset();
     return x < left + 20 || y < 20 || x > w - right - 20 || y > h - bottom - 20;
   }
   // Glides to where the camera should be, then goes on following.
   async function settle(ms = 900) {
+    if (sliding) { cut = true; return; }
     const mine = ++token, at = where(performance.now()) ?? START, to = camera(at);
     busy++;
     if (calm.matches) map.jumpTo(to);
@@ -306,9 +318,9 @@ export async function setupMap(box, places = [], hooks = {}) {
     if (mine === token) start();
   }
   function hold(ms = HOLD) { clearTimeout(back); following = false; tell(); if (me) back = setTimeout(city.back, ms); }   // without a position there's nobody to go back to
-  const touched = () => { token++; stopSwoop(); hold(); };
+  const touched = () => { token++; aim = null; stopSwoop(); hold(); };
   for (const e of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart']) map.on(e, x => { if (x.originalEvent) touched(); });
-  map.on('resize', () => { room(); if (following && !busy) { const at = where(performance.now()); if (at || mode === 'town') map.jumpTo(camera(at ?? START)); } });
+  map.on('resize', () => { room(); if (following && !busy && !cut) { const at = where(performance.now()); if (at || mode === 'town') map.jumpTo(camera(at ?? START)); } });
   map.on('click', e => { const it = labels?.at(e.point); if (it) { city.goTo({ lng: it.lng, lat: it.lat, name: it.text, kind: it.kind }); hooks.pick?.(it); } });
   map.getCanvas().addEventListener('keydown', () => hold());
   map.getCanvasContainer().addEventListener('wheel', touched, { capture: true, passive: true });
@@ -336,24 +348,72 @@ export async function setupMap(box, places = [], hooks = {}) {
     picked = { lng, lat, name: text, kind }; hold(); show();
     const found = labels?.items.find(i => i.picked);
     if (found) ({ lng, lat } = found);
-    const flat = !tilted, near = { center: [lng, lat], zoom: 16.7, pitch: flat ? 0 : 60, bearing: flat ? 0 : map.getBearing(), padding: { top: size().h * 0.3, bottom: 0, left: 0, right: 0 } };
-    calm.matches ? map.jumpTo(near) : map.flyTo({ ...near, duration: 2200, curve: 1.25, essential: true });
+    aim = [lng, lat]; if (sliding) cut = true; else flyThere();
     await wait(calm.matches ? 50 : 2300);
+    if (mine === token && !sliding) aim = null;   // you're there
     return mine === token;
   };
-  function follow() { clearTimeout(back); following = true; if (picked) { picked = null; show(); } tell(); }   // a name you tapped goes back to normal
+  let aim = null;   // where the map is flying to
+  function flyThere() {
+    const there = { center: aim, zoom: 16.7, pitch: tilted ? 60 : 0, bearing: tilted ? map.getBearing() : 0, padding: inset(0.3) };
+    calm.matches ? map.jumpTo(there) : map.flyTo({ ...there, duration: 2200, curve: 1.25, essential: true });
+  }
+  function follow() { clearTimeout(back); following = true; aim = null; if (picked) { picked = null; show(); } tell(); }   // a name you tapped goes back to normal
   city.back = () => { stopSwoop(); follow(); settle(); };
   city.view = v => { mode = v === 'town' ? 'town' : 'near'; city.back(); };
   city.tilt = on => { tilted = !!on; if (town) { town.shadows = tilted; } city.back(); };
+
+  /* The list slides off the map and back, see slide.js. First the map gets bigger behind it, and when the list is back it gets smaller again.
+     Nothing you see may jump then: it keeps its place and its size. So the taller the map gets, the wider its lens, and the camera stays where it is. */
+  let sliding = false, cut = false, glides = 0, deep = 0;   // cut: the camera was on its way somewhere, or was sent somewhere. It goes there when the list has stopped, see goOn()
+  function pause() {
+    if (swooping) { stopSwoop(); follow(); cut = true; }
+    if (!sliding) { if (busy || map.isMoving()) cut = true; deep = map.transform.farZ / map.transform.cameraToCenterDistance; }
+    sliding = true;
+  }
+  function lens(part) {
+    const top = map.getPadding().top / seen().h, eye = map.transform;
+    win = part;
+    const wider = size().h / seen().h;
+    map.setVerticalFieldOfView(angle(wider));
+    const at = following && !cut && mode === 'near' && where(performance.now());
+    map.jumpTo(at ? camera(at) : { padding: inset(top) });
+    // How far MapLibre draws is only right for its usual lens. With a wider one it would cut off everything in the distance.
+    if (wider > 1) eye.overrideNearFarZ(size().h / 50, deep * eye.cameraToCenterDistance); else eye.clearNearFarZOverride();
+  }
+  // `change` makes the map bigger or smaller. all: from now on you see all of it.
+  city.stretch = (change, all = false) => {
+    pause();
+    const part = seen(); change(); goal = null; win = all ? null : part;
+    map.resize(); lens(win); room(); map.redraw();   // in one go, so there's never an empty picture
+  };
+  // The camera moves over to the part you're going to see: { w }, { h } or {} for all of the map. A new glide, or the finger that catches the list again, ends the one before.
+  city.glide = (part, ms) => new Promise(done => {
+    pause();
+    const run = ++glides, from = seen(), to = { ...size(), ...part }, began = performance.now();
+    goal = to; gliding++; room();
+    const end = there => { gliding--; done(there); }, tick = t => {
+      if (run !== glides) return end(false);
+      const k = ms && !calm.matches ? Math.min(1, Math.max(0, (t - began) / ms)) : 1, far = 1 - (1 - k) ** 4;
+      lens({ w: from.w + (to.w - from.w) * far, h: from.h + (to.h - from.h) * far });
+      if (k < 1) return requestAnimationFrame(tick);
+      if (to.w === size().w && to.h === size().h) win = goal = null;
+      room(); end(true);
+    };
+    requestAnimationFrame(tick);
+  });
+  city.stay = () => { pause(); glides++; };
+  // The list has stopped: now finish what it cut off.
+  city.goOn = () => { const late = cut; cut = sliding = false; if (late && aim) flyThere(); else if (following && (late || mode === 'town')) settle(); };
 
   /* The sci-fi fly-over: up, across to the event, once around it while the city rises, and back. */
   let swooping = null;
   function stopSwoop() { if (!swooping) return; swooping.off = true; swooping = null; busy--; if (town) { town.ring = null; town.tall = 0.45; town.sink = 1; } }
   city.swoop = async ({ lng, lat, place }) => {
-    if (lost || !town?.v || !tilted || swooping) return false;
+    if (lost || !town?.v || !tilted || swooping || sliding) return false;
     const run = swooping = { off: false }, v = info.venues[place], [x, y] = town.steps(...(v?.at ?? [lng, lat])), mine = ++token, target = v?.at ?? [lng, lat];
     clearTimeout(back); following = false; tell(); busy++;
-    const none = { top: size().h * 0.22, bottom: 0, left: 0, right: 0 }, from = map.getBearing(), began = performance.now(), IN = 3400, ROUND = 6200, OUT = 1500;
+    const none = inset(0.22), from = map.getBearing(), began = performance.now(), IN = 3400, ROUND = 6200, OUT = 1500;
     const tick = t => {
       if (run.off) return;
       const k = t - began, up = smooth(Math.min(1, Math.max(0, (k - 900) / 2400))) * (1 - smooth(Math.min(1, Math.max(0, (k - IN - ROUND) / OUT))));

@@ -12,14 +12,15 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="vendor/maplibre-gl-5.24.2.css?v=38425883" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
-<link rel="stylesheet" href="map.css?v=38425883">
-<link rel="stylesheet" href="style.css?v=38425883">
-<link rel="stylesheet" href="mobile.css?v=38425883" media="not all and (min-width:1000px) and (min-height:560px)">
-<link rel="stylesheet" href="pc.css?v=38425883" media="(min-width:1000px) and (min-height:560px)">
-<script type="module" src="app.js?v=38425883"></script>
+<link rel="stylesheet" href="vendor/maplibre-gl-5.24.2.css?v=172907ea" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
+<link rel="stylesheet" href="map.css?v=172907ea">
+<link rel="stylesheet" href="style.css?v=172907ea">
+<link rel="stylesheet" href="mobile.css?v=172907ea" media="not all and (min-width:1000px) and (min-height:560px)">
+<link rel="stylesheet" href="pc.css?v=172907ea" media="(min-width:1000px) and (min-height:560px)">
+<link rel="stylesheet" href="themes/cockpit.css?v=172907ea"><link rel="stylesheet" href="themes/radar.css?v=172907ea"><link rel="stylesheet" href="themes/neon.css?v=172907ea"><link rel="stylesheet" href="themes/daylight.css?v=172907ea">
+<script type="module" src="app.js?v=172907ea"></script>
 <!-- The map library comes after the app on purpose: the list and Start don't wait for it. -->
-<script defer src="vendor/maplibre-gl-5.24.2.js?v=38425883" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF"></script>
+<script defer src="vendor/maplibre-gl-5.24.2.js?v=172907ea" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF"></script>
 </head>
 <body>
 <main>
@@ -34,8 +35,19 @@
   </div>
 
   <div id="sheet">
+    <button type="button" id="grip" aria-label="List" aria-expanded="true" aria-controls="home" hidden><svg viewBox="0 0 40 12" aria-hidden="true"><path d="m3 3 17 6 17-6"/></svg></button>
+
     <section id="welcome" aria-labelledby="hello">
       <h1 id="hello">What's on around you</h1>
+      <!-- The designs. After Start this moves to the end of the filter. One small scene, drawn in the colours of each design; the right half of the first and the last one is how they look at night. -->
+      <div id="looks" role="group" aria-label="Design">
+        <svg class="parts" aria-hidden="true"><clipPath id="right"><path d="M40 0h24v46H26z"/></clipPath><symbol id="scene" viewBox="0 0 64 46"><path style="fill:var(--land)" d="M0 0h64v46H0z"/><path style="fill:var(--water)" d="M0 21q13-3 20 9v9H0z"/><path style="fill:none;stroke:var(--road);stroke-width:4" d="M-2 17 66 5M31-2l9 38"/><path style="fill:none;stroke:var(--highway);stroke-width:3" d="M18-2Q26 20 66 27"/><path style="fill:var(--building);stroke:var(--roofline);stroke-width:.8" d="M5 5h9v11H5zM22 21h9v11h-9zM45 9h11v9H45z"/><circle style="fill:var(--event)" cx="50" cy="9" r="4.5"/><path style="fill:var(--sheet)" d="M0 35q0-3 3-3h58q3 0 3 3v11H0z"/><path style="fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round" d="M7 38h20M50 38h7"/><path style="fill:none;stroke:var(--mute);stroke-width:1.8;stroke-linecap:round" d="M7 42.500h13"/></symbol></svg>
+        <button type="button" value="standard"><svg data-look="standard" viewBox="0 0 64 46" aria-hidden="true"><use href="#scene"/><g class="night" clip-path="url(#right)"><use href="#scene"/></g></svg>Standard</button>
+        <button type="button" value="cockpit"><svg data-look="cockpit" viewBox="0 0 64 46" aria-hidden="true"><use href="#scene"/></svg>Cockpit</button>
+        <button type="button" value="radar"><svg data-look="radar" viewBox="0 0 64 46" aria-hidden="true"><use href="#scene"/></svg>Radar</button>
+        <button type="button" value="neon"><svg data-look="neon" viewBox="0 0 64 46" aria-hidden="true"><use href="#scene"/></svg>Neon</button>
+        <button type="button" value="daylight"><svg data-look="daylight" viewBox="0 0 64 46" aria-hidden="true"><use href="#scene"/><g class="night" clip-path="url(#right)"><use href="#scene"/></g></svg>Daylight</button>
+      </div>
       <button type="button" id="start" class="go">Start</button>
       <p class="small">Your location stays on this <span class="phone">phone</span><span class="pc">computer</span>. The map service can see roughly which area you're viewing.</p>
       <!-- The licences of the map ask for this credit: on the map, or here on the first screen. With "Map:" at the end of the list it can also be found later. -->
