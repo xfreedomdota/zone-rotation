@@ -1,0 +1,156 @@
+/* The screen around the map: one quiet sheet, so the live city above it is the only loud thing.
+   Round things can be tapped, flat things are information. Yellow only ever means an event.
+   Every colour is a variable in the next two blocks, so a design only has to change those. Type colours are in map.css. */
+:root{color-scheme:light;
+  --sheet:#fff;--ink:#12202b;--mute:#4c5b66;--line:#d9e0e4;--press:#edf1f4;--edge:#74838e;
+  --go:#00623b;--on-go:#fff;--go-ink:#00623b;--warn:#9a3412;
+  --event-edge:#7a4b00;--event-pale:#fff3d6;
+  --note:#12202b;--on-note:#fff;--round:#fff;--on-round:#12202b;--rim:#12202b24;
+  --face:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--soft:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.night{color-scheme:dark;
+  --sheet:#111a22;--ink:#f1f5f8;--mute:#a9b7c1;--line:#26333d;--press:#1b2832;--edge:#74858f;
+  --go:#0b7a4d;--go-ink:#6fdcae;--warn:#ffb4a0;
+  --event-edge:#ffbe2e;--event-pale:#111a22;
+  --note:#f1f5f8;--on-note:#12202b;--round:#17232d;--on-round:#f1f5f8;--rim:#ffffff3d}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.pc{display:none}   /* words that are only true on a computer. pc.css shows them and hides .phone */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--sheet);color:var(--ink);font:1rem/1.35 var(--face)}
+h1,h2,h3,p,ul{margin:0;padding:0}
+ul{list-style:none}
+b{font-weight:700}
+svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+.scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.scroll:focus-visible{outline-offset:-3px}
+
+/* Buttons */
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.go,.plain{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:30px;font:600 1.0625rem/1.2 var(--soft)}
+.go{min-height:54px;border:0;background:var(--go);color:var(--on-go);font-weight:700}
+.plain{border:1.5px solid var(--edge);background:none}
+.go:active{filter:brightness(.85)}
+.plain:active{background:var(--press)}
+#tools button{display:grid;place-items:center;min-width:48px;min-height:48px;padding:0 6px;border:0;border-radius:24px;background:var(--round);color:var(--on-round);box-shadow:0 0 0 1px var(--rim),0 1px 5px #0a141e66;font-family:var(--soft)}
+#tools [aria-pressed=true]{color:var(--go-ink);box-shadow:inset 0 0 0 2.5px var(--go-ink),0 1px 5px #0a141e66}
+#tools [aria-pressed=true] svg{fill:currentColor}
+#tools button:focus-visible{outline-color:var(--on-round);outline-offset:3px}
+
+/* Top line of the sheet */
+header{flex:none;display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 16px}
+h1{flex:1;min-width:0;font:700 1.1875rem/1.2 var(--soft)}
+h1:focus{outline:0}
+#date span{display:block;font:400 .9375rem/1.3 var(--face);color:var(--mute)}
+#open{padding:0 16px 0 12px}
+#open svg{width:22px;height:22px}
+#status{flex:none;padding:0 16px 6px;font-size:.9375rem;color:var(--mute)}
+#status.bad{color:var(--warn);font-weight:600}
+.told>p{display:none}   /* a message box is up: the list starts below it, and this waits */
+
+/* Lists */
+h2{font:600 1.0625rem/1.25 var(--soft);color:var(--go-ink);padding:10px 16px 2px}
+h3{font:600 .9375rem/1.3 var(--face);color:var(--mute);padding:12px 16px 0}
+#list{margin-top:var(--told,0px)}   /* room for the message box, set by app.js */
+#rain:empty+#roads:empty+#today>h2:first-child{padding-top:0}
+#week{padding-top:10px}
+.none,.empty{padding:8px 16px;color:var(--mute)}
+.row{position:relative;display:flex;gap:9px;width:100%;min-height:46px;padding:8px 16px;border:0;background:none;text-align:left}
+li+li>.row::before{content:"";position:absolute;inset:0 16px auto;height:1px;background:var(--line)}
+li+li>.row:has(>.mark)::before{left:47px}
+.row:active,.row[aria-current]{background:var(--press)}
+.row[aria-current]{box-shadow:inset 4px 0 var(--go-ink)}   /* the one you picked: a bar, because the grey alone is hard to see */
+.row:focus-visible{outline-offset:-3px}
+.text{flex:1;min-width:0;align-self:center;overflow-wrap:break-word}   /* only a word longer than the whole line can break */
+.text b{display:block;font-size:1.1rem;line-height:1.22;text-wrap:balance}
+.info{display:flex;flex-wrap:wrap;column-gap:8px;font-size:.9375rem;line-height:1.35;color:var(--mute)}
+.info .when{color:var(--ink);font-weight:600}
+.info .more{flex-basis:100%}
+.info .shut{color:var(--warn);font-weight:600}
+.far{order:2;flex:none;display:flex;align-items:baseline;gap:4px;font-size:var(--size-unit);color:var(--mute)}
+.far b{font:700 var(--size-min)/.8 var(--soft);font-variant-numeric:tabular-nums;color:var(--ink)}
+/* One event is two lines: what and how far, then where and until when. The end time always stands at the right edge,
+   straight under the minutes, so nobody has to look for it. Road trouble is built the same way: what and how far, then the words.
+   Each version sets how big the letters are. */
+:root{--size-name:1.1rem;--size-min:1.7rem;--size-unit:.875rem;--size-place:.9375rem;--size-when:.9375rem}
+.row:has(.far,.when,.road){flex-wrap:wrap;align-items:baseline;gap:0 9px}
+.row:has(.far,.when,.road) :is(.text,.info){display:contents}
+.row:has(.far,.when,.road)::after{content:"";order:3;flex:0 0 100%}   /* the second line starts here */
+.row:has(.far,.when,.road):has(>.mark){padding-left:47px}
+.row:has(.far,.when,.road)>.mark{position:absolute;top:9px;left:16px}
+.row:has(.far,.when,.road) .text>b{order:1;flex:1 1 0;min-width:0;font-size:var(--size-name)}
+.row:has(.far,.when,.road) .info>span{order:4;flex:1 1 4.5rem;min-width:0;font-size:var(--size-place)}
+.row:has(.far,.when) .info>.when{order:5;flex:0 1 auto;margin-left:auto;font-size:var(--size-when);text-align:right;text-wrap:balance}
+.row:has(.far,.when) .info>.more{order:6;flex:0 0 100%}
+.row:has(.road)>.dist{order:2;align-self:baseline;font-size:var(--size-when)}
+.dist{flex:none;align-self:center;font-weight:600;font-variant-numeric:tabular-nums}
+.small{padding:14px 16px 0;font-size:.875rem;color:var(--mute)}
+.small a{color:inherit}
+#welcome .small a{display:inline-block;padding:3px 0}   /* big enough for a finger */
+/* The same star as on the map: solid is on now, a dashed ring is later */
+.mark{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%}
+.mark svg{width:12px;height:12px;fill:currentColor;stroke:none}
+.mark.on{background:var(--event);color:var(--on-event);box-shadow:inset 0 0 0 1.5px var(--event-edge)}
+.mark.later{background:var(--event-pale);color:var(--event-edge);border:1.5px dashed var(--event-edge)}
+.mark.road{color:var(--trouble)}
+.row{--type:var(--event)}
+.row:has(>.mark.road){--type:var(--trouble)}   /* what a look draws next to the minutes has the colour of the row: yellow is for events only */
+.mark.rain{color:var(--rain)}
+.mark:is(.road,.rain) svg{width:20px;height:20px}
+#rain .row{min-height:44px;font-size:.9375rem}
+#rain .text>span{display:block}
+
+/* The filter, like the legend in a game */
+.both{display:flex;align-items:center;gap:8px;padding-bottom:8px}
+.both .small{padding:0 0 0 4px}
+.type{display:flex;align-items:center;min-height:52px;border-top:1px solid var(--line);font-size:1.0625rem;font-weight:600}
+.type>:first-child{flex:1}
+#legend+.type{margin-top:20px}   /* not a type, but how the map behaves */
+.kind{display:flex;align-items:center;gap:12px;min-height:52px;padding:0;border:0;background:none;text-align:left;font-weight:inherit}
+.kind>span:nth-child(2){flex:1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:8px}
+.kind b{font-weight:600}
+.kind>svg{flex:none;width:18px;height:18px;margin-right:8px;color:var(--edge)}
+.many{font-size:.9375rem;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
+.disc{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--c);color:var(--on-type)}
+.disc svg{width:19px;height:19px;fill:currentColor;stroke:none}
+.is-event{--c:var(--event)}.is-club{--c:var(--club)}.is-bar{--c:var(--bar)}.is-food{--c:var(--food)}.is-mall{--c:var(--mall)}.is-hotel{--c:var(--hotel)}.is-condo{--c:var(--condo)}.is-landmark{--c:var(--landmark)}.is-caltex{--c:var(--caltex)}.is-road{--c:var(--trouble)}.is-rain{--c:var(--rain)}.is-number{--c:var(--mute)}
+.is-event .disc{color:var(--on-event);box-shadow:inset 0 0 0 1.5px var(--event-edge)}
+.is-number .disc{color:var(--sheet)}
+.hid .disc{background:none;color:var(--mute);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.hid .kind b{color:var(--mute)}
+.switch{flex:none;display:grid;place-items:center;width:62px;min-height:52px;margin-right:-7px;padding:0;border:0;background:none}
+.switch i{position:relative;width:48px;height:28px;border:2px solid var(--edge);border-radius:14px}
+.switch i::after{content:"";position:absolute;top:4px;left:4px;width:16px;height:16px;border-radius:50%;background:var(--edge)}
+.switch[aria-pressed=true] i{border-color:var(--go);background:var(--go)}
+.switch[aria-pressed=true] i::after{top:2px;left:22px;width:20px;height:20px;background:var(--on-go)}
+.switch:focus-visible{outline-offset:-3px;border-radius:14px}
+.kind:focus-visible{outline-offset:-2px;border-radius:10px}
+
+/* Every place of one type */
+#back{width:44px;padding:0 3px 0 0}
+#count{flex:none;padding:0 16px 8px;font-size:.9375rem;color:var(--mute)}
+#find{flex:none;height:46px;margin:0 16px 6px;padding:0 18px;border:1.5px solid var(--edge);border-radius:23px;background:none;color:inherit;font:1.0625rem var(--face);-webkit-appearance:none;appearance:none}
+#find::placeholder{color:var(--mute);opacity:1}
+#places li{content-visibility:auto;contain-intrinsic-size:auto 58px}
+#places .text b{font-size:1.0625rem;font-weight:600}
+
+.note{display:flex;gap:12px;width:calc(100% - 16px);margin:8px;padding:11px 14px 12px;border:0;border-radius:max(4px,calc(var(--curve) - 8px));background:var(--note);color:var(--on-note);box-shadow:0 4px 18px #0a141e66;text-align:left}
+.note.yellow{background:var(--event);color:var(--on-event)}
+.note b,.note span{display:block}
+.note span span span{display:inline-block}   /* place and time: if both don't fit on one line, the time goes to the next one as a whole */
+.note b{font:700 1.1875rem/1.2 var(--soft);text-wrap:balance}
+.note .disc{display:grid;align-self:center;box-shadow:0 0 0 2px var(--on-note)}   /* the ring keeps every type colour visible on the box */
+.note.yellow .disc{background:var(--on-event);color:var(--event);box-shadow:none}
+
+@media(hover:hover) and (pointer:fine){
+  .row:hover,.plain:hover{background:var(--press)}
+  .go:hover{filter:brightness(.93)}
+}
+/* Movement only answers a tap or announces an alert */
+@media(prefers-reduced-motion:no-preference){
+  .switch i,.switch i::after{transition:.16s ease-out}
+  #types,#one,.note{animation:in .18s cubic-bezier(.2,.8,.3,1)}
+  @keyframes in{from{transform:translateY(10px)}}   /* no fading: the words can be read from the first moment */
+}

@@ -1,0 +1,106 @@
+/* The PC version: at a desk, before or after a shift, with a mouse and a keyboard.
+   Counts from 1000 wide and 560 high (see the two links in index.html). Only the PC designer writes here.
+   What both versions share is in style.css. The phone version is mobile.css.
+
+   Three columns: what's on | the map | what the map shows. All of it is open from the first second.
+   The map is a window onto the town. Nothing lies over it but its own names and buttons. */
+:root{--left:clamp(312px,27vw,400px);--right:clamp(276px,22.5vw,340px);--gap:12px;--curve:18px;
+  --size-name:1.0625rem;--size-min:1.5rem;--row:clamp(38px,4.6vh,46px)}
+.phone,#open,.close,.both .small{display:none}
+.pc{display:inline}
+
+main{display:grid;height:100dvh;grid-template:auto minmax(0,1fr)/var(--left) minmax(0,1fr) var(--right);reading-flow:grid-columns}   /* the Tab key goes from column to column */
+#sheet{display:contents}
+#welcome{grid-area:1/1}
+#home,#notes{grid-area:2/1}
+#view{grid-area:1/2/3}
+#filter{grid-area:1/3/3}
+
+/* A thin scrollbar without arrows. It's always there when there's more, so you can see that there is. */
+.scroll,#now,#ahead{scrollbar-width:auto;scrollbar-color:auto}
+::-webkit-scrollbar{width:12px}
+::-webkit-scrollbar-thumb{border:4px solid #0000;border-radius:6px;background:var(--edge) padding-box}
+
+/* The map */
+#view{position:relative;min-width:0;margin:var(--gap) 0;overflow:hidden;border-radius:var(--curve);isolation:isolate;box-shadow:0 0 0 1px var(--line)}
+#map{height:100%}
+#nomap{position:absolute;inset:0;display:grid;place-content:center;padding:0 32px;text-align:center;color:var(--mute)}
+/* There's room for words on the buttons: the same ones a screen reader says */
+#tools{position:absolute;top:12px;right:12px;display:flex;gap:8px}
+#tools button{display:flex;align-items:center;gap:7px;min-width:0;min-height:40px;padding:0 15px;border-radius:20px;font:600 .9375rem/1 var(--soft)}
+#tools button::after{content:attr(aria-label)}
+#tools svg{width:18px;height:18px}
+#tools b{display:none}
+
+/* Left: today, and below it the next 7 days. Each one scrolls by itself, so the week is always in sight. */
+#home{position:relative;display:flex;flex-direction:column;min-height:0}
+#list{display:flex;flex-direction:column;margin:0;padding:0;overflow:hidden}
+#now,#ahead{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#now{flex:0 1 auto;margin-top:var(--told,0px);padding-bottom:20px;scroll-padding:40px 0 24px;-webkit-mask:linear-gradient(#000 calc(100% - 20px),#0000);mask:linear-gradient(#000 calc(100% - 20px),#0000)}
+#ahead{flex:1 0 40%;padding-bottom:16px;scroll-padding:70px 0 16px;border-top:1px solid var(--line)}   /* the headings that stay never cover the row you're on */
+#ahead>:first-child>h2:first-child,#today h2{position:sticky;top:0;z-index:1;background:var(--sheet);padding-block:9px 4px}
+/* The week reads like a calendar: a band for each day, which stays in sight while you scroll through that day */
+#week{padding:0}
+#week h3{position:sticky;top:calc(13px + 1.328rem);z-index:1;padding:4px 16px;background:var(--press);color:var(--ink)}
+/* A day without anything new is one line: the day on the left, "Nothing new listed" on the right */
+#week h3:has(+ul>.none){position:static;float:left;margin-top:2px;background:none}
+#week ul:has(>.none){margin-top:2px;background:var(--press);text-align:right}
+#week .none{padding-block:4px;font-size:.9375rem;line-height:1.3}
+
+/* A message lies over the date, and the list starts below it */
+#notes{position:relative;z-index:3;align-self:start;display:grid}
+
+/* Right: the types from top to bottom, like the legend in a game. A type's list opens under its own row. */
+#filter,#types{display:flex;flex-direction:column;min-height:0}
+#types{position:relative;flex:1}
+#types .scroll{padding:0 6px 12px 14px}
+#types header{padding-right:137px}   /* room for All and None, also with big letters */
+.both{position:absolute;top:13px;right:14px;gap:6px;padding:0}
+.both .plain{min-height:34px;padding:0 13px;font-size:.9375rem}
+[data-look=daylight] .both .plain{color:#fff;border-color:#9fb0bc}   /* they stand on its dark band here */
+[data-look=daylight] .both .plain:is(:hover,:active){background:#3a464f}
+.type{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;min-height:var(--row);border:0;font-size:1rem}
+.type.phone{display:none}   /* "Bigger letters": here the browser can zoom */
+.kind{min-height:var(--row);gap:10px;margin-left:-8px;padding-left:8px;border-radius:10px}
+.kind>svg{width:16px;height:16px;margin-right:4px}
+.kind[aria-expanded=true]>svg{transform:rotate(90deg)}
+.many{font-size:.875rem}
+.disc{width:26px;height:26px}
+.disc svg{width:15px;height:15px}
+.switch{min-height:var(--row);margin-right:-3px}
+#one{grid-column:1/-1;display:flex;flex-direction:column;max-height:clamp(250px,100dvh - 148px - 11*var(--row),560px);margin:2px 8px 12px 0;overflow:hidden;border:1px solid var(--line);border-radius:12px}
+#one header{display:none}
+#count{padding:9px 14px 6px;font-size:.875rem}
+#find{height:38px;margin:0 10px 6px;padding:0 14px;font-size:1rem}
+#find:focus-visible{outline-width:2px;outline-offset:-1px}
+#places{padding-bottom:6px}
+#places .row{min-height:0;padding:7px 14px}
+#places .row:not(:has(.far)) .text b{font-size:1rem}
+#places li{contain-intrinsic-size:auto 50px}
+#places li+li>.row::before{inset-inline:14px}
+#places li+li>.row:has(>.mark)::before{left:47px}
+
+/* Before Start: what this is, and the way in. The list below it can be read already. */
+#welcome{display:flex;flex-wrap:wrap;gap:10px;padding:18px 16px 14px;border-bottom:1px solid var(--line)}
+#welcome h1,#welcome p{flex:1 0 100%}
+#welcome h1{font-size:1.5rem;line-height:1.15}
+#welcome button{flex:1;min-height:42px}
+#welcome .small{padding:0;font-size:.8125rem}
+#welcome .small+.small{margin-top:-6px}
+
+@media(hover:hover) and (pointer:fine){
+  .kind:hover{background:var(--press)}
+  #tools button:hover{background:var(--press)}
+  /* Smaller switches: twelve in a row, and the map should be the loudest thing on the screen */
+  .switch{width:54px}
+  .switch i{width:40px;height:24px}
+  .switch i::after{width:12px;height:12px}
+  .switch[aria-pressed=true] i::after{left:18px;width:16px;height:16px}
+}
+@media(pointer:coarse){   /* a tablet on its side: bigger, for fingers */
+  :root{--row:46px}
+  #tools button{min-height:46px;border-radius:23px}
+  .both .plain{min-height:44px}
+  .both{top:8px}
+  .typing main{position:fixed;inset:var(--seen-top) 0 auto;height:var(--seen)}   /* everything fits above the keyboard */
+}

@@ -1,0 +1,8 @@
+The files in this folder (town.bin, town.json and places.json) are a database made from OpenStreetMap.
+tools/build_town.py makes them, together with the lists in tools/places.
+
+Contains information from OpenStreetMap, which is made available here under the Open Database License (ODbL) 1.0.
+(c) OpenStreetMap contributors: https://www.openstreetmap.org/copyright
+
+These files are made available under the same licence: https://opendatacommons.org/licenses/odbl/1-0/
+You may copy, share and change them. Then keep this notice, and share what you make from them under the ODbL too.

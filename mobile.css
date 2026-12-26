@@ -1,0 +1,83 @@
+/* The phone version: a second phone in a holder, 60 to 70 cm away, upright or sideways, nothing to operate.
+   Counts on every screen that is smaller than 1000 by 560 (see the two links in index.html). Only the mobile designer writes here.
+   What both versions share is in style.css. The PC version is pc.css. */
+:root{--view:50dvh;--side:clamp(320px,43vw,400px);--lap:18px;--curve:20px;
+  --size-name:1.125rem;--size-min:1.7rem;--size-unit:.875rem;--size-place:.9375rem;--size-when:1.0625rem;--size-box:1.0625rem;--size-head:1.25rem;--row-top:5px}
+/* The switch "Bigger letters" in the filter puts the class big on <html>. From 65 cm, names and times then look at least 12 arc minutes tall
+   and the minutes 20. ISO 15008 has a rule for screens in cars, but it costs money, so these numbers are an estimate. */
+html.big{--size-name:1.3125rem;--size-min:2rem;--size-unit:1rem;--size-place:1.0625rem;--size-when:1.25rem;--size-box:1.25rem;--size-head:1.5rem;--row-top:7px}
+
+/* The map on top, the sheet over its lower edge */
+html.no-map{--view:92px}   /* without a map the list gets the room */
+main{display:grid;height:100dvh;grid-template:var(--view) minmax(0,1fr) / 100%}
+#view{position:relative;min-width:0;min-height:0}
+#map{height:100%;--over:var(--lap)}   /* the map keeps its names above the part the sheet covers */
+#nomap{position:absolute;inset:0 0 var(--lap);display:grid;place-content:center;padding:0 32px;text-align:center;color:var(--mute)}
+#sheet{position:relative;z-index:1;margin-top:calc(var(--lap)*-1);overflow:hidden;background:var(--sheet);border-radius:var(--curve) var(--curve) 0 0;box-shadow:0 0 0 1px var(--line),0 -4px 18px #0a141e29}
+#home,#filter,#types,#one,#welcome{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--sheet)}
+#types .scroll{padding-inline:16px}
+#tools{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;display:grid;gap:10px}
+
+/* What counts right now fits on the first screen: rain, the nearest road trouble, then the events, nearest first.
+   The other road trouble is on the map and in its own list. */
+.row:has(.far,.when,.road){align-content:flex-start;padding-block:var(--row-top) calc(var(--row-top) + 1px)}   /* the lines stay together, also next to the tall dial of Cockpit */
+.row:has(.far,.when,.road)>.mark{top:calc(var(--row-top) + 2px)}
+.row:has(.far,.when,.road) .text>b,.row:has(.far,.when,.road) .info>span{line-height:1.2}
+#rain .row{padding-block:4px 6px;font-size:var(--size-place)}
+#roads h2{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}   /* still read out by VoiceOver */
+#roads li+li:not(:has(.when)+li){display:none}   /* a planned closure has a time and always stays, the nearest accident comes after it */
+#status{font-size:var(--size-place)}
+#today .empty{padding-block:12px;font-size:var(--size-when);color:var(--ink)}
+/* Days without anything new take no room, so on a quiet night you see the next event at once. With nothing in the whole week it says so, once. */
+#week h3:has(+ul>.none),#week h3+ul:has(>.none){display:none}
+#week:not(:has(h3+ul .row)) h3:first-of-type+ul{display:block}
+
+/* Alerts and what you tapped on the map. Over the sheet, never over the map. A bit bigger than the list, for one look. */
+#notes{position:absolute;z-index:3;inset:0 0 auto;display:grid;max-height:calc(100% - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}   /* a very long one, like all closed roads on New Year's Eve, scrolls */
+#filter:not([hidden])~#notes{top:auto;bottom:env(safe-area-inset-bottom)}   /* while the filter is open, its buttons and search box stay free */
+#types,#one{bottom:var(--box,0px)}   /* and its list ends above the box. --box is how tall the box is, from app.js */
+.note{font-size:var(--size-box);line-height:1.3;box-shadow:0 1px 7px #0a141e66}   /* a small shadow, because #notes cuts it off 8 px outside the box */
+.note b{font-size:var(--size-head);line-height:1.15;margin-bottom:2px}
+/* All the closed roads of one night are a long text. It runs under the sign and never gets bigger, so every road is on the screen at once. */
+.note.long{display:flow-root;padding-block:9px 10px;font-size:1.0625rem;line-height:1.25}
+.note.long .disc{float:left;margin:2px 12px 4px 2px}
+.note.long b{font-size:1.25rem}
+
+/* A finger gets an answer the moment it lands. A double tap doesn't zoom the page, two fingers still do. */
+html{touch-action:manipulation}
+#tools button:active,.kind:active{background:var(--press)}
+.switch:active i{border-color:var(--ink)}
+.note:active{filter:brightness(.93)}
+
+/* Start */
+#welcome{z-index:2;overflow-y:auto;gap:12px;padding:20px 20px calc(16px + env(safe-area-inset-bottom))}
+#welcome h1{flex:none;font-size:1.5rem;line-height:1.15}
+#start{margin-block:auto}   /* in the middle, where a thumb is */
+#welcome .small{flex:none;padding:0}
+#welcome .small+.small{margin-top:-6px}
+#welcome a[href="about.html"]{margin:-10px -8px;padding:13px 8px}   /* 45 px high for a finger, without pushing the lines apart */
+
+/* With the keyboard up, the list takes the whole space above it */
+.typing #sheet{position:fixed;z-index:5;inset:var(--seen-top) 0 auto;height:var(--seen);margin:0;border-radius:0}
+
+/* Sideways, the list is a panel on the right, wide enough for the big letters. The map stays as big as it is upright.
+   An iPhone keeps its camera and rounded corners clear with the safe-area sizes. */
+@media(orientation:landscape){
+  :root{--side:calc(clamp(320px,43vw,400px) + env(safe-area-inset-right))}
+  main{grid-template:100% / minmax(0,1fr) var(--side)}
+  #sheet{margin:0 0 0 calc(var(--lap)*-1);border-radius:var(--curve) 0 0 var(--curve)}
+  #home,#filter,#welcome,#notes{right:env(safe-area-inset-right)}
+  #map{--over:env(safe-area-inset-bottom);--over-left:env(safe-area-inset-left);--over-right:var(--lap)}   /* the map runs under the camera, its names don't */
+  #nomap{inset:0 var(--lap) 0 0}
+  #tools{right:calc(12px + var(--lap))}
+  header{min-height:52px;padding-block:4px}
+  .note{margin-top:4px}   /* as high as the Filter button, so the button doesn't stick out above it */
+  .typing #sheet{left:auto;width:var(--side)}
+}
+@media(max-width:389px){html.big{--size-name:1.25rem;--size-when:1.1875rem}}   /* so the longest time, "About 10:30 pm to about 3:30 am", stays on one line */
+@media(max-height:500px){   /* hardly any room above the keyboard, so only the search box and what it finds stay */
+  .typing :is(#one header,#count){display:none}
+  .typing #find{margin-top:10px}
+  .typing .note{padding-block:6px}
+  .typing .note span span{display:none}   /* an alert is one line there */
+}

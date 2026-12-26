@@ -1,0 +1,1513 @@
+{
+ "about": "Dates come from web searches and still need checking with each organiser.",
+ "places": {
+  "natstad": {
+   "name": "National Stadium",
+   "lat": 1.3039,
+   "lng": 103.8742,
+   "radius": 300
+  },
+  "indoor": {
+   "name": "Indoor Stadium",
+   "lat": 1.3008,
+   "lng": 103.8744
+  },
+  "mbs": {
+   "name": "Marina Bay Sands",
+   "lat": 1.2834,
+   "lng": 103.8607,
+   "radius": 260
+  },
+  "marquee": {
+   "name": "Marina Bay Sands",
+   "lat": 1.2843,
+   "lng": 103.8593
+  },
+  "marinabay": {
+   "name": "Marina Bay",
+   "lat": 1.2868,
+   "lng": 103.8545,
+   "radius": 350
+  },
+  "gardens": {
+   "name": "Gardens by the Bay",
+   "lat": 1.2816,
+   "lng": 103.8636,
+   "radius": 380
+  },
+  "suntec": {
+   "name": "Suntec",
+   "lat": 1.2937,
+   "lng": 103.8572
+  },
+  "civic": {
+   "name": "City Hall",
+   "lat": 1.2903,
+   "lng": 103.8515
+  },
+  "littleindia": {
+   "name": "Little India",
+   "lat": 1.3066,
+   "lng": 103.8518,
+   "radius": 350
+  },
+  "pit": {
+   "name": "F1 Pit Building",
+   "lat": 1.2914,
+   "lng": 103.864,
+   "radius": 300
+  },
+  "rws": {
+   "name": "Resorts World Sentosa",
+   "lat": 1.254,
+   "lng": 103.8238,
+   "radius": 350
+  },
+  "expo": {
+   "name": "Singapore Expo",
+   "lat": 1.335,
+   "lng": 103.96,
+   "radius": 400,
+   "note": "Outside town."
+  },
+  "clarke": {
+   "name": "Clarke Quay",
+   "lat": 1.29054,
+   "lng": 103.84583
+  },
+  "bayfront": {
+   "name": "Bayfront Event Space",
+   "lat": 1.2803,
+   "lng": 103.857
+  },
+  "orchard": {
+   "name": "Orchard, Ngee Ann City",
+   "lat": 1.3025,
+   "lng": 103.8345,
+   "radius": 330
+  },
+  "fort": {
+   "name": "Fort Canning",
+   "lat": 1.2945,
+   "lng": 103.8465,
+   "radius": 260
+  },
+  "starvista": {
+   "name": "The Star, Buona Vista",
+   "lat": 1.3068,
+   "lng": 103.7884
+  },
+  "esplanade": {
+   "name": "Esplanade",
+   "lat": 1.2898,
+   "lng": 103.8558
+  },
+  "funan": {
+   "name": "Funan",
+   "lat": 1.2914,
+   "lng": 103.8499
+  },
+  "boatquay": {
+   "name": "Boat Quay",
+   "lat": 1.2869,
+   "lng": 103.8492
+  },
+  "cherry": {
+   "name": "Cecil Street",
+   "lat": 1.280155,
+   "lng": 103.848954
+  },
+  "dashi": {
+   "name": "CapitaGreen",
+   "lat": 1.28186,
+   "lng": 103.85009
+  },
+  "yang": {
+   "name": "Clarke Quay",
+   "lat": 1.29028,
+   "lng": 103.844985
+  },
+  "tuff": {
+   "name": "Robinson Road",
+   "lat": 1.278686,
+   "lng": 103.848407
+  },
+  "rasa": {
+   "name": "Republic Plaza",
+   "lat": 1.283007,
+   "lng": 103.850932
+  },
+  "mdlr": {
+   "name": "Cecil Street",
+   "lat": 1.282139,
+   "lng": 103.849477
+  },
+  "exitreality": {
+   "name": "Boat Quay",
+   "lat": 1.287736,
+   "lng": 103.849234
+  }
+ },
+ "events": [
+  {
+   "id": "xmas",
+   "name": "Christmas Wonderland",
+   "short": "Wonderland",
+   "place": "gardens",
+   "from": "2026-11-27",
+   "to": "2027-01-03",
+   "start": "18:30",
+   "end": "23:00",
+   "source": "https://www.harpersbazaar.com.sg/lifestyle/things-do-weekend"
+  },
+  {
+   "id": "pacx",
+   "name": "PACX Nights (K-pop, food)",
+   "short": "PACX Nights",
+   "place": "bayfront",
+   "from": "2026-12-23",
+   "to": "2026-12-30",
+   "start": "17:00",
+   "end": "23:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.harpersbazaar.com.sg/lifestyle/things-do-weekend"
+  },
+  {
+   "id": "pacxnye",
+   "name": "PACX Nights (K-pop, food)",
+   "short": "PACX Nights",
+   "place": "bayfront",
+   "from": "2026-12-31",
+   "to": "2026-12-31",
+   "start": "16:00",
+   "end": "01:00",
+   "source": "https://ahboy.com/event/pacx-nights-2026/"
+  },
+  {
+   "id": "village",
+   "name": "Great Christmas Village",
+   "short": "Xmas Village",
+   "place": "orchard",
+   "from": "2026-11-20",
+   "to": "2026-12-24",
+   "start": "15:00",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://christmas.orchardroad.org/great-christmas-village/"
+  },
+  {
+   "id": "village2",
+   "name": "Great Christmas Village",
+   "short": "Xmas Village",
+   "place": "orchard",
+   "from": "2026-12-25",
+   "to": "2026-12-26",
+   "start": "15:00",
+   "end": "22:30",
+   "source": "https://christmas.orchardroad.org/great-christmas-village/"
+  },
+  {
+   "id": "village3",
+   "name": "Great Christmas Village",
+   "short": "Xmas Village",
+   "place": "orchard",
+   "from": "2026-12-27",
+   "to": "2027-01-03",
+   "start": "15:00",
+   "end": "22:00",
+   "source": "https://christmas.orchardroad.org/great-christmas-village/"
+  },
+  {
+   "id": "mercury",
+   "name": "Mercury Festival",
+   "short": "Mercury Fest",
+   "place": "suntec",
+   "from": "2026-12-25",
+   "to": "2026-12-27",
+   "start": "12:30",
+   "end": "20:30",
+   "source": "https://www.harpersbazaar.com.sg/lifestyle/things-do-weekend"
+  },
+  {
+   "id": "market",
+   "name": "World Christmas Market",
+   "short": "Xmas Market",
+   "place": "fort",
+   "from": "2026-12-25",
+   "to": "2026-12-27",
+   "start": "16:00",
+   "end": "23:00",
+   "source": "https://www.harpersbazaar.com.sg/lifestyle/things-do-weekend"
+  },
+  {
+   "id": "market2",
+   "name": "World Christmas Market",
+   "short": "Xmas Market",
+   "place": "fort",
+   "from": "2027-01-01",
+   "to": "2027-01-03",
+   "start": "16:00",
+   "end": "23:00",
+   "source": "https://www.harpersbazaar.com.sg/lifestyle/things-do-weekend"
+  },
+  {
+   "id": "starxmas",
+   "name": "Christmas show and snowfall",
+   "short": "Xmas show",
+   "place": "starvista",
+   "from": "2026-12-25",
+   "to": "2026-12-25",
+   "start": "19:00",
+   "end": "20:45",
+   "endEstimated": true,
+   "source": "https://www.thestar.sg/mall-happenings/the-greatest-christmas-spectacular"
+  },
+  {
+   "id": "messiah1",
+   "name": "Handel's Messiah concert",
+   "short": "Messiah",
+   "place": "esplanade",
+   "from": "2026-12-26",
+   "to": "2026-12-26",
+   "start": "19:30",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/esplanade-christmas-concerts-december-2026/"
+  },
+  {
+   "id": "messiah2",
+   "name": "Handel's Messiah concert",
+   "short": "Messiah",
+   "place": "esplanade",
+   "from": "2026-12-27",
+   "to": "2026-12-27",
+   "start": "16:00",
+   "end": "18:30",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/esplanade-christmas-concerts-december-2026/"
+  },
+  {
+   "id": "monkey",
+   "name": "Monkey Goes West (theatre)",
+   "short": "Monkey theatre",
+   "place": "funan",
+   "from": "2026-11-12",
+   "to": "2026-12-27",
+   "start": null,
+   "end": null,
+   "source": "https://honeykidsasia.com/kids-theatre-shows-and-musicals-in-singapore/"
+  },
+  {
+   "id": "chyi",
+   "name": "Chyi Chin concert",
+   "short": "Chyi Chin",
+   "place": "mbs",
+   "from": "2026-12-27",
+   "to": "2026-12-27",
+   "start": "20:00",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://www.marinabaysands.com/entertainment/shows/chyi-chin-live-2026.html"
+  },
+  {
+   "id": "zouk25",
+   "name": "Zouk: Sin City",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2026-12-25",
+   "to": "2026-12-25",
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://zoukgroup.com/singapore/events/"
+  },
+  {
+   "id": "zouk26",
+   "name": "Zouk club night",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2026-12-26",
+   "to": "2026-12-26",
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://zoukgroup.com/singapore/events/"
+  },
+  {
+   "id": "zouk30",
+   "name": "Zouk club night",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2026-12-30",
+   "to": "2026-12-30",
+   "start": "22:00",
+   "end": "03:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://zoukgroup.com/singapore/events/"
+  },
+  {
+   "id": "zouk31",
+   "name": "Zouk: New Year's Eve, Olly James",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2026-12-31",
+   "to": "2026-12-31",
+   "start": "22:00",
+   "end": "04:00",
+   "endEstimated": true,
+   "source": "https://zoukgroup.com/singapore/events/"
+  },
+  {
+   "id": "marquee",
+   "name": "Marquee club night",
+   "short": "Marquee",
+   "place": "marquee",
+   "club": "marquee",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    5,
+    6
+   ],
+   "onEves": true,
+   "start": "22:00",
+   "end": "06:00",
+   "source": "https://taogroup.com/venues/marquee-singapore/"
+  },
+  {
+   "id": "zouk",
+   "name": "Zouk (usual night)",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    3,
+    5
+   ],
+   "start": "22:00",
+   "end": "03:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.technoairlines.com/club/zouk-singapore"
+  },
+  {
+   "id": "zouksat",
+   "name": "Zouk (usual night)",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    6
+   ],
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.technoairlines.com/club/zouk-singapore"
+  },
+  {
+   "id": "cherry",
+   "name": "Cherry (usual night)",
+   "short": "Cherry",
+   "place": "cherry",
+   "club": "cherry",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    3,
+    5
+   ],
+   "start": "22:00",
+   "end": "03:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://sethlui.com/best-nightclubs-guide-singapore/"
+  },
+  {
+   "id": "cherrysat",
+   "name": "Cherry (usual night)",
+   "short": "Cherry",
+   "place": "cherry",
+   "club": "cherry",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    6
+   ],
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://sethlui.com/best-nightclubs-guide-singapore/"
+  },
+  {
+   "id": "dashi",
+   "name": "Dashi Go-Go club night",
+   "short": "Dashi",
+   "place": "dashi",
+   "club": "dashi",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    0,
+    3,
+    4,
+    5
+   ],
+   "start": "22:30",
+   "end": "03:00",
+   "source": "https://www.cotu.co/dashi-go-go"
+  },
+  {
+   "id": "dashisat",
+   "name": "Dashi Go-Go club night",
+   "short": "Dashi",
+   "place": "dashi",
+   "club": "dashi",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    6
+   ],
+   "start": "22:30",
+   "end": "04:00",
+   "source": "https://www.cotu.co/dashi-go-go"
+  },
+  {
+   "id": "yang",
+   "name": "Yang Club (usual night)",
+   "short": "Yang Club",
+   "place": "yang",
+   "club": "yang",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    3
+   ],
+   "start": "22:30",
+   "end": "03:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://sethlui.com/best-nightclubs-guide-singapore/"
+  },
+  {
+   "id": "yangweekend",
+   "name": "Yang Club (usual night)",
+   "short": "Yang Club",
+   "place": "yang",
+   "club": "yang",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    5,
+    6
+   ],
+   "start": "22:30",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://sethlui.com/best-nightclubs-guide-singapore/"
+  },
+  {
+   "id": "tuff",
+   "name": "Tuff Club (usual night)",
+   "short": "Tuff Club",
+   "place": "tuff",
+   "club": "tuff",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    5
+   ],
+   "start": "22:30",
+   "end": "03:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://sethlui.com/best-nightclubs-guide-singapore/"
+  },
+  {
+   "id": "tuffsat",
+   "name": "Tuff Club (usual night)",
+   "short": "Tuff Club",
+   "place": "tuff",
+   "club": "tuff",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    6
+   ],
+   "start": "22:30",
+   "end": "03:30",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://sethlui.com/best-nightclubs-guide-singapore/"
+  },
+  {
+   "id": "rasa",
+   "name": "RASA club night",
+   "short": "RASA",
+   "place": "rasa",
+   "club": "rasa",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    5
+   ],
+   "start": "22:00",
+   "end": "03:00",
+   "startEstimated": true,
+   "source": "https://www.rasaspace.com/contact"
+  },
+  {
+   "id": "rasasat",
+   "name": "RASA club night",
+   "short": "RASA",
+   "place": "rasa",
+   "club": "rasa",
+   "from": "2026-12-25",
+   "to": "2027-12-31",
+   "days": [
+    6
+   ],
+   "start": "22:00",
+   "end": "04:00",
+   "source": "https://www.rasaspace.com/contact"
+  },
+  {
+   "id": "yang31",
+   "name": "Yang Club: Countdown Party",
+   "short": "Yang Club",
+   "place": "yang",
+   "club": "yang",
+   "from": "2026-12-31",
+   "to": "2026-12-31",
+   "start": "21:00",
+   "end": null,
+   "source": "https://www.eventbrite.sg/e/yang-club-presents-2027-countdown-party-this-nye-3112-tickets-2005950524016"
+  },
+  {
+   "id": "rasa31",
+   "name": "RASA: New Year's Eve",
+   "short": "RASA",
+   "place": "rasa",
+   "club": "rasa",
+   "from": "2026-12-31",
+   "to": "2026-12-31",
+   "start": "22:30",
+   "end": "04:00",
+   "source": "https://www.fzine.com/culture/new-years-eve-parties-singapore-2026-2027"
+  },
+  {
+   "id": "mdlr31",
+   "name": "MDLR: New Year's Eve",
+   "short": "MDLR",
+   "place": "mdlr",
+   "club": "mdlr",
+   "from": "2026-12-31",
+   "to": "2026-12-31",
+   "start": "22:30",
+   "end": "03:00",
+   "source": "https://www.fzine.com/culture/new-years-eve-parties-singapore-2026-2027"
+  },
+  {
+   "id": "exit31",
+   "name": "Exit Reality: New Year's Eve",
+   "short": "Exit Reality",
+   "place": "exitreality",
+   "club": "exitreality",
+   "from": "2026-12-31",
+   "to": "2026-12-31",
+   "start": "22:30",
+   "end": "03:00",
+   "source": "https://www.fzine.com/culture/new-years-eve-parties-singapore-2026-2027"
+  },
+  {
+   "id": "zouk0122",
+   "name": "Zouk (usual night)",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2027-01-22",
+   "to": "2027-01-22",
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.technoairlines.com/club/zouk-singapore"
+  },
+  {
+   "id": "zouk0129",
+   "name": "Zouk (usual night)",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2027-01-29",
+   "to": "2027-01-29",
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.technoairlines.com/club/zouk-singapore"
+  },
+  {
+   "id": "zouk0219",
+   "name": "Zouk (usual night)",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2027-02-19",
+   "to": "2027-02-19",
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.technoairlines.com/club/zouk-singapore"
+  },
+  {
+   "id": "zouk0226",
+   "name": "Zouk (usual night)",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2027-02-26",
+   "to": "2027-02-26",
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.technoairlines.com/club/zouk-singapore"
+  },
+  {
+   "id": "zouk0319",
+   "name": "Zouk (usual night)",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2027-03-19",
+   "to": "2027-03-19",
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.technoairlines.com/club/zouk-singapore"
+  },
+  {
+   "id": "zouk0326",
+   "name": "Zouk (usual night)",
+   "short": "Zouk",
+   "place": "clarke",
+   "club": "zouk",
+   "from": "2027-03-26",
+   "to": "2027-03-26",
+   "start": "22:00",
+   "end": "04:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.technoairlines.com/club/zouk-singapore"
+  },
+  {
+   "id": "marquee31",
+   "name": "Marquee: New Year's Eve, Jonas Blue",
+   "short": "Marquee",
+   "place": "marquee",
+   "club": "marquee",
+   "from": "2026-12-31",
+   "to": "2026-12-31",
+   "start": "22:00",
+   "end": "06:00",
+   "source": "https://taogroup.com/venues/marquee-singapore/"
+  },
+  {
+   "id": "nye",
+   "name": "New Year's Eve countdown",
+   "short": "Countdown",
+   "place": "marinabay",
+   "from": "2026-12-31",
+   "to": "2026-12-31",
+   "start": "20:00",
+   "end": "00:30",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.ura.gov.sg/news/media/pr26-82/"
+  },
+  {
+   "id": "wong",
+   "name": "Michael Wong concert",
+   "short": "Michael Wong",
+   "place": "mbs",
+   "from": "2027-01-02",
+   "to": "2027-01-02",
+   "start": "20:00",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://www.marinabaysands.com/entertainment/shows/michael-wong-live-2027.html"
+  },
+  {
+   "id": "motor1",
+   "name": "Singapore Motorshow",
+   "short": "Motorshow",
+   "place": "suntec",
+   "from": "2027-01-07",
+   "to": "2027-01-07",
+   "start": "17:00",
+   "end": "21:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/singapore-motorshow-2027-20th-edition-38-brands-suntec/"
+  },
+  {
+   "id": "motor2",
+   "name": "Singapore Motorshow",
+   "short": "Motorshow",
+   "place": "suntec",
+   "from": "2027-01-08",
+   "to": "2027-01-08",
+   "start": "11:30",
+   "end": "21:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/singapore-motorshow-2027-20th-edition-38-brands-suntec/"
+  },
+  {
+   "id": "motor3",
+   "name": "Singapore Motorshow",
+   "short": "Motorshow",
+   "place": "suntec",
+   "from": "2027-01-09",
+   "to": "2027-01-09",
+   "start": "10:30",
+   "end": "21:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/singapore-motorshow-2027-20th-edition-38-brands-suntec/"
+  },
+  {
+   "id": "motor4",
+   "name": "Singapore Motorshow",
+   "short": "Motorshow",
+   "place": "suntec",
+   "from": "2027-01-10",
+   "to": "2027-01-10",
+   "start": "10:30",
+   "end": "20:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/singapore-motorshow-2027-20th-edition-38-brands-suntec/"
+  },
+  {
+   "id": "jay",
+   "name": "Jay Chou concert",
+   "short": "Jay Chou",
+   "place": "natstad",
+   "from": "2027-01-08",
+   "to": "2027-01-08",
+   "start": "20:00",
+   "end": "22:30",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/jay-chou-carnival-ii-world-tour-2027-singapore-national-stadium/"
+  },
+  {
+   "id": "jay2",
+   "name": "Jay Chou concert",
+   "short": "Jay Chou",
+   "place": "natstad",
+   "from": "2027-01-09",
+   "to": "2027-01-10",
+   "start": "19:30",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/jay-chou-carnival-ii-world-tour-2027-singapore-national-stadium/"
+  },
+  {
+   "id": "marklee",
+   "name": "Mark Lee: Talk Till Very Shiok",
+   "short": "Mark Lee show",
+   "place": "mbs",
+   "from": "2027-01-08",
+   "to": "2027-01-09",
+   "start": "20:00",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://www.marinabaysands.com/entertainment/shows/mark-lee-talk-till-very-shiok.html"
+  },
+  {
+   "id": "sso1",
+   "name": "Symphony Orchestra concert",
+   "short": "Orchestra",
+   "place": "esplanade",
+   "from": "2027-01-08",
+   "to": "2027-01-09",
+   "start": "19:30",
+   "end": "21:30",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/?p=40109"
+  },
+  {
+   "id": "kyungsoo",
+   "name": "D.O. (EXO) concert",
+   "short": "D.O. (EXO)",
+   "place": "indoor",
+   "from": "2027-01-09",
+   "to": "2027-01-09",
+   "start": "19:00",
+   "end": "21:30",
+   "endEstimated": true,
+   "source": "https://www.bandwagon.asia/articles/doh-kyung-soo-to-bring-day-off-concert-tour-to-singapore-in-january-202"
+  },
+  {
+   "id": "jimmy",
+   "name": "Jimmy Carr comedy show",
+   "short": "Jimmy Carr",
+   "place": "starvista",
+   "from": "2027-01-14",
+   "to": "2027-01-14",
+   "start": "19:00",
+   "end": "21:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.eventworld.com/jimmy-carr-singapore-tickets-14-01-2027/event/602051"
+  },
+  {
+   "id": "evo",
+   "name": "Evo Singapore (fighting games)",
+   "short": "Evo",
+   "place": "mbs",
+   "from": "2027-01-15",
+   "to": "2027-01-17",
+   "start": null,
+   "end": null,
+   "source": "https://www.bandwagon.asia/articles/evo-singapore-makes-its-debut-with-street-fighter-6-tekken-8-guilty-gear-more"
+  },
+  {
+   "id": "l2n",
+   "name": "Light to Night festival",
+   "short": "Light to Night",
+   "place": "civic",
+   "from": "2027-01-15",
+   "to": "2027-01-31",
+   "start": "19:30",
+   "end": "00:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/light-to-night-singapore-2027-pop-power-play-national-gallery/"
+  },
+  {
+   "id": "sso2",
+   "name": "Symphony Orchestra concert",
+   "short": "Orchestra",
+   "place": "esplanade",
+   "from": "2027-01-15",
+   "to": "2027-01-15",
+   "start": "19:30",
+   "end": "21:30",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/?p=40109"
+  },
+  {
+   "id": "exists",
+   "name": "Exists concert",
+   "short": "Exists",
+   "place": "starvista",
+   "from": "2027-01-15",
+   "to": "2027-01-15",
+   "start": "20:30",
+   "end": "23:00",
+   "endEstimated": true,
+   "source": "https://shioklist.sg/stories/concerts-in-singapore"
+  },
+  {
+   "id": "message",
+   "name": "The Message (Chinese musical)",
+   "short": "The Message",
+   "place": "mbs",
+   "from": "2027-01-16",
+   "to": "2027-01-17",
+   "start": "19:30",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://www.marinabaysands.com/entertainment/shows/the-message-the-staged-concert.html"
+  },
+  {
+   "id": "westlife",
+   "name": "Westlife concert",
+   "short": "Westlife",
+   "place": "indoor",
+   "from": "2027-01-16",
+   "to": "2027-01-18",
+   "start": "20:00",
+   "end": "22:30",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/westlife-singapore-concert-2027/"
+  },
+  {
+   "id": "jimmy2",
+   "name": "Jimmy Carr comedy show",
+   "short": "Jimmy Carr",
+   "place": "starvista",
+   "from": "2027-01-20",
+   "to": "2027-01-21",
+   "start": null,
+   "end": null,
+   "source": "https://www.thestar.sg/event/the-movies-of-makoto-shinkai-in-concert"
+  },
+  {
+   "id": "artsg0",
+   "name": "ART SG opening night",
+   "short": "ART SG",
+   "place": "mbs",
+   "from": "2027-01-21",
+   "to": "2027-01-21",
+   "start": "18:00",
+   "end": "21:00",
+   "source": "https://artsg.com/visit"
+  },
+  {
+   "id": "thaieve",
+   "name": "Thaipusam: roads close from the evening",
+   "short": "Thaipusam",
+   "place": "littleindia",
+   "from": "2027-01-21",
+   "to": "2027-01-21",
+   "start": "18:00",
+   "end": null,
+   "startEstimated": true,
+   "source": "https://hindutone.com/festivals/thaipusam-2027-singapore/"
+  },
+  {
+   "id": "thai",
+   "name": "Thaipusam: closed roads and heavy jams",
+   "short": "Thaipusam",
+   "place": "littleindia",
+   "from": "2027-01-22",
+   "to": "2027-01-22",
+   "start": "00:00",
+   "end": "00:00",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://hindutone.com/festivals/thaipusam-2027-singapore/"
+  },
+  {
+   "id": "artsg",
+   "name": "ART SG art fair",
+   "short": "ART SG",
+   "place": "mbs",
+   "from": "2027-01-22",
+   "to": "2027-01-22",
+   "start": "12:00",
+   "end": "19:00",
+   "source": "https://artsg.com/visit"
+  },
+  {
+   "id": "artsg2",
+   "name": "ART SG art fair",
+   "short": "ART SG",
+   "place": "mbs",
+   "from": "2027-01-23",
+   "to": "2027-01-23",
+   "start": "11:00",
+   "end": "19:00",
+   "source": "https://artsg.com/visit"
+  },
+  {
+   "id": "artsg3",
+   "name": "ART SG art fair",
+   "short": "ART SG",
+   "place": "mbs",
+   "from": "2027-01-24",
+   "to": "2027-01-24",
+   "start": "11:00",
+   "end": "18:00",
+   "source": "https://artsg.com/visit"
+  },
+  {
+   "id": "nexus",
+   "name": "NEXUS card show",
+   "short": "NEXUS cards",
+   "place": "suntec",
+   "from": "2027-01-23",
+   "to": "2027-01-24",
+   "start": "11:00",
+   "end": "20:00",
+   "source": "https://www.cantonfair.net/event/83844-nexus-collectibles-arca"
+  },
+  {
+   "id": "ace",
+   "name": "Asia Comics Expo",
+   "short": "Comics Expo",
+   "place": "suntec",
+   "from": "2027-01-23",
+   "to": "2027-01-23",
+   "start": "12:00",
+   "end": "19:30",
+   "source": "https://thesmartlocal.com/read/anime-conventions-singapore/amp/"
+  },
+  {
+   "id": "ace2",
+   "name": "Asia Comics Expo",
+   "short": "Comics Expo",
+   "place": "suntec",
+   "from": "2027-01-24",
+   "to": "2027-01-24",
+   "start": "12:00",
+   "end": "19:00",
+   "source": "https://thesmartlocal.com/read/anime-conventions-singapore/amp/"
+  },
+  {
+   "id": "bnd",
+   "name": "BoyNextDoor concert",
+   "short": "BoyNextDoor",
+   "place": "indoor",
+   "from": "2027-01-23",
+   "to": "2027-01-23",
+   "start": "17:00",
+   "end": "19:30",
+   "endEstimated": true,
+   "source": "https://www.thekallang.com.sg/en/things-to-do/events/BOYNEXTDOOR-TOUR--KNOCK-ON-VOL-2-IN-SINGAPORE.html"
+  },
+  {
+   "id": "youngk",
+   "name": "Young K (DAY6) concert",
+   "short": "Young K",
+   "place": "starvista",
+   "from": "2027-01-23",
+   "to": "2027-01-23",
+   "start": "17:00",
+   "end": "19:30",
+   "endEstimated": true,
+   "source": "https://www.bandwagon.asia/articles/day6-s-young-k-to-bring-youngest-solo-tour-to-singapore-in-january-2027"
+  },
+  {
+   "id": "taemin",
+   "name": "Taemin (SHINee) concert",
+   "short": "Taemin",
+   "place": "expo",
+   "from": "2027-01-23",
+   "to": "2027-01-23",
+   "start": "19:00",
+   "end": "21:30",
+   "endEstimated": true,
+   "source": "https://www.misslobang.com/article/taemin-liminal-singapore-concert-2027-tickets-arena-expo"
+  },
+  {
+   "id": "drwang",
+   "name": "Searching for Dr Wang (theatre)",
+   "short": "Dr Wang",
+   "place": "mbs",
+   "from": "2027-01-23",
+   "to": "2027-01-23",
+   "start": "20:00",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://www.marinabaysands.com/entertainment/shows/searching-for-dr-wang.html"
+  },
+  {
+   "id": "gatsby",
+   "name": "The Great Gatsby ballet",
+   "short": "Gatsby ballet",
+   "place": "esplanade",
+   "from": "2027-01-27",
+   "to": "2027-01-30",
+   "start": "20:00",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/the-great-gatsby-jazz-ballet-odyssey-esplanade-2027-tickets/"
+  },
+  {
+   "id": "gatsby2",
+   "name": "The Great Gatsby ballet",
+   "short": "Gatsby ballet",
+   "place": "esplanade",
+   "from": "2027-01-30",
+   "to": "2027-01-30",
+   "start": "15:00",
+   "end": "17:00",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/the-great-gatsby-jazz-ballet-odyssey-esplanade-2027-tickets/"
+  },
+  {
+   "id": "gatsby3",
+   "name": "The Great Gatsby ballet",
+   "short": "Gatsby ballet",
+   "place": "esplanade",
+   "from": "2027-01-31",
+   "to": "2027-01-31",
+   "start": "14:00",
+   "end": "16:00",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/the-great-gatsby-jazz-ballet-odyssey-esplanade-2027-tickets/"
+  },
+  {
+   "id": "gatsby4",
+   "name": "The Great Gatsby ballet",
+   "short": "Gatsby ballet",
+   "place": "esplanade",
+   "from": "2027-01-31",
+   "to": "2027-01-31",
+   "start": "19:00",
+   "end": "21:00",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/the-great-gatsby-jazz-ballet-odyssey-esplanade-2027-tickets/"
+  },
+  {
+   "id": "gatsby5",
+   "name": "The Great Gatsby ballet",
+   "short": "Gatsby ballet",
+   "place": "esplanade",
+   "from": "2027-02-02",
+   "to": "2027-02-04",
+   "start": "20:00",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/the-great-gatsby-jazz-ballet-odyssey-esplanade-2027-tickets/"
+  },
+  {
+   "id": "sso3",
+   "name": "Symphony Orchestra concert",
+   "short": "Orchestra",
+   "place": "esplanade",
+   "from": "2027-01-29",
+   "to": "2027-01-29",
+   "start": "19:30",
+   "end": "21:30",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/?p=40109"
+  },
+  {
+   "id": "yonezu",
+   "name": "Kenshi Yonezu concert",
+   "short": "Kenshi Yonezu",
+   "place": "indoor",
+   "from": "2027-01-29",
+   "to": "2027-01-30",
+   "start": "20:00",
+   "end": "22:30",
+   "endEstimated": true,
+   "source": "https://shioklist.sg/stories/concerts-in-singapore"
+  },
+  {
+   "id": "svns1",
+   "name": "Rugby Sevens",
+   "short": "Rugby Sevens",
+   "place": "natstad",
+   "from": "2027-01-30",
+   "to": "2027-01-30",
+   "start": "10:30",
+   "end": "20:00",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/hsbc-svns-singapore-2027-tickets-early-bird-prices-national-stadium/"
+  },
+  {
+   "id": "svns2",
+   "name": "Rugby Sevens finals",
+   "short": "Rugby Sevens",
+   "place": "natstad",
+   "from": "2027-01-31",
+   "to": "2027-01-31",
+   "start": "12:00",
+   "end": "20:00",
+   "endEstimated": true,
+   "source": "https://littlebigreddot.com/hsbc-svns-singapore-2027-tickets-early-bird-prices-national-stadium/"
+  },
+  {
+   "id": "katseye",
+   "name": "KATSEYE concert",
+   "short": "KATSEYE",
+   "place": "indoor",
+   "from": "2027-02-10",
+   "to": "2027-02-10",
+   "start": null,
+   "end": null,
+   "source": "https://www.factmagazines.com/singapore/katseye-the-wildworld-tour-singapore"
+  },
+  {
+   "id": "maroon",
+   "name": "Maroon 5 concert",
+   "short": "Maroon 5",
+   "place": "natstad",
+   "from": "2027-02-12",
+   "to": "2027-02-12",
+   "start": "20:00",
+   "end": "22:30",
+   "startEstimated": true,
+   "endEstimated": true,
+   "source": "https://www.thekallang.com.sg/en/things-to-do/events/maroon-5-asia-2027.html"
+  },
+  {
+   "id": "shinkai",
+   "name": "Makoto Shinkai films, live music",
+   "short": "Shinkai films",
+   "place": "starvista",
+   "from": "2027-02-13",
+   "to": "2027-02-13",
+   "start": "19:30",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://www.thestar.sg/event/the-movies-of-makoto-shinkai-in-concert"
+  },
+  {
+   "id": "moulin",
+   "name": "Moulin Rouge! The Musical",
+   "short": "Moulin Rouge",
+   "place": "mbs",
+   "from": "2027-02-16",
+   "to": "2027-03-28",
+   "days": [
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "start": "20:00",
+   "end": "22:40",
+   "endEstimated": true,
+   "source": "https://www.marinabaysands.com/entertainment/shows/moulin-rouge-the-musical.html"
+  },
+  {
+   "id": "moulin2",
+   "name": "Moulin Rouge! The Musical",
+   "short": "Moulin Rouge",
+   "place": "mbs",
+   "from": "2027-02-16",
+   "to": "2027-03-28",
+   "days": [
+    6,
+    0
+   ],
+   "start": "14:00",
+   "end": "16:40",
+   "endEstimated": true,
+   "source": "https://www.marinabaysands.com/entertainment/shows/moulin-rouge-the-musical.html"
+  },
+  {
+   "id": "moulin3",
+   "name": "Moulin Rouge! The Musical",
+   "short": "Moulin Rouge",
+   "place": "mbs",
+   "from": "2027-02-16",
+   "to": "2027-03-28",
+   "days": [
+    0
+   ],
+   "start": "19:00",
+   "end": "21:40",
+   "endEstimated": true,
+   "source": "https://www.marinabaysands.com/entertainment/shows/moulin-rouge-the-musical.html"
+  },
+  {
+   "id": "yoasobi",
+   "name": "YOASOBI concert",
+   "short": "YOASOBI",
+   "place": "natstad",
+   "from": "2027-02-20",
+   "to": "2027-02-20",
+   "start": "19:00",
+   "end": "21:30",
+   "endEstimated": true,
+   "source": "https://www.timeout.com/singapore/news/yoasobi-becomes-the-first-japanese-act-to-headline-singapore-national-stadium-081426"
+  },
+  {
+   "id": "hayley",
+   "name": "Hayley Williams concert",
+   "short": "Hayley Williams",
+   "place": "starvista",
+   "from": "2027-02-26",
+   "to": "2027-02-26",
+   "start": "20:00",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://shioklist.sg/stories/concerts-in-singapore"
+  },
+  {
+   "id": "milet",
+   "name": "milet concert",
+   "short": "milet",
+   "place": "starvista",
+   "from": "2027-02-27",
+   "to": "2027-02-27",
+   "start": "20:00",
+   "end": "22:00",
+   "endEstimated": true,
+   "source": "https://afteryouland.com/milet-singapore-2027/"
+  },
+  {
+   "id": "iu",
+   "name": "IU concert",
+   "short": "IU",
+   "place": "natstad",
+   "from": "2027-03-06",
+   "to": "2027-03-07",
+   "start": null,
+   "end": null,
+   "source": "https://littlebigreddot.com/iu-singapore-national-stadium-6-7-march-2027-world-tour/"
+  },
+  {
+   "id": "skz",
+   "name": "Stray Kids concert",
+   "short": "Stray Kids",
+   "place": "indoor",
+   "from": "2027-03-06",
+   "to": "2027-03-07",
+   "start": "18:00",
+   "end": "20:30",
+   "endEstimated": true,
+   "source": "https://www.thekallang.com.sg/en/things-to-do/events/stray-kids-world-tour-run-it-singapore.html"
+  },
+  {
+   "id": "disney1",
+   "name": "Disney On Ice",
+   "short": "Disney On Ice",
+   "place": "indoor",
+   "from": "2027-03-13",
+   "to": "2027-03-21",
+   "days": [
+    0,
+    4,
+    5,
+    6
+   ],
+   "start": "10:30",
+   "end": "12:30",
+   "endEstimated": true,
+   "source": "https://shioklist.sg/stories/concerts-in-singapore"
+  },
+  {
+   "id": "disney2",
+   "name": "Disney On Ice",
+   "short": "Disney On Ice",
+   "place": "indoor",
+   "from": "2027-03-13",
+   "to": "2027-03-21",
+   "days": [
+    0,
+    4,
+    5,
+    6
+   ],
+   "start": "14:30",
+   "end": "16:30",
+   "endEstimated": true,
+   "source": "https://shioklist.sg/stories/concerts-in-singapore"
+  },
+  {
+   "id": "disney3",
+   "name": "Disney On Ice",
+   "short": "Disney On Ice",
+   "place": "indoor",
+   "from": "2027-03-13",
+   "to": "2027-03-14",
+   "start": "18:30",
+   "end": "20:30",
+   "endEstimated": true,
+   "source": "https://shioklist.sg/stories/concerts-in-singapore"
+  },
+  {
+   "id": "disney4",
+   "name": "Disney On Ice",
+   "short": "Disney On Ice",
+   "place": "indoor",
+   "from": "2027-03-20",
+   "to": "2027-03-20",
+   "start": "18:30",
+   "end": "20:30",
+   "endEstimated": true,
+   "source": "https://shioklist.sg/stories/concerts-in-singapore"
+  },
+  {
+   "id": "enha",
+   "name": "ENHYPEN concert",
+   "short": "ENHYPEN",
+   "place": "natstad",
+   "from": "2027-03-14",
+   "to": "2027-03-14",
+   "start": "19:00",
+   "end": "21:30",
+   "endEstimated": true,
+   "source": "https://www.thekallang.com.sg/en/things-to-do/events/2027-enhypen-world-tour-blood-saga-in-singapore.html"
+  },
+  {
+   "id": "green",
+   "name": "St Patrick's Day",
+   "short": "St Patrick's",
+   "place": "boatquay",
+   "from": "2027-03-17",
+   "to": "2027-03-17",
+   "start": null,
+   "end": null
+  },
+  {
+   "id": "script",
+   "name": "The Script concert",
+   "short": "The Script",
+   "place": "indoor",
+   "from": "2027-03-31",
+   "to": "2027-03-31",
+   "start": "20:00",
+   "end": "22:30",
+   "endEstimated": true,
+   "source": "https://www.factmagazines.com/singapore/the-script-singapore-concert-2027"
+  },
+  {
+   "id": "bruno1",
+   "name": "Bruno Mars concert",
+   "short": "Bruno Mars",
+   "place": "natstad",
+   "from": "2027-04-13",
+   "to": "2027-04-14",
+   "start": "20:00",
+   "end": "22:30",
+   "endEstimated": true,
+   "source": "https://www.thekallang.com.sg/en/things-to-do/events/Bruno-Mars-The-Romantic-Tour-in-Singapore.html"
+  },
+  {
+   "id": "bruno2",
+   "name": "Bruno Mars concert",
+   "short": "Bruno Mars",
+   "place": "natstad",
+   "from": "2027-04-17",
+   "to": "2027-04-18",
+   "start": "20:00",
+   "end": "22:30",
+   "endEstimated": true,
+   "source": "https://www.thekallang.com.sg/en/things-to-do/events/Bruno-Mars-The-Romantic-Tour-in-Singapore.html"
+  },
+  {
+   "id": "hyrox",
+   "name": "HYROX (fitness race)",
+   "short": "HYROX",
+   "place": "natstad",
+   "from": "2027-05-14",
+   "to": "2027-05-16",
+   "start": null,
+   "end": null,
+   "source": "https://hyrox.com/event/hyrox-singapore-2/"
+  }
+ ],
+ "holidays": {
+  "2026-12-25": "Christmas Day",
+  "2027-01-01": "New Year's Day",
+  "2027-02-06": "Chinese New Year",
+  "2027-02-07": "Chinese New Year",
+  "2027-02-08": "Chinese New Year holiday",
+  "2027-03-10": "Hari Raya Puasa",
+  "2027-03-26": "Good Friday",
+  "2027-05-01": "Labour Day",
+  "2027-05-17": "Hari Raya Haji",
+  "2027-05-20": "Vesak Day",
+  "2027-08-09": "National Day",
+  "2027-10-28": "Deepavali",
+  "2027-12-25": "Christmas Day"
+ }
+}

@@ -1,0 +1,27 @@
+/* Cockpit: a car's digital instrument cluster. The minutes sit in a dial that fills as you get closer.
+   The dial spans 30 minutes, every long tick is five. Black glass and hairlines, the same day and night. */
+[data-look=cockpit]{
+  --sheet:#07090b;--ink:#f1f8fc;--mute:#a7b3bb;--line:#2b3238;--press:#161b1f;--edge:#7d8a93;
+  --go:#f1f8fc;--on-go:#07090b;--go-ink:#d3dfe6;--warn:#ffb4a0;--event-pale:#07090b;--round:#0d1114;
+  --curve:6px;--soft:"DIN Alternate","Bahnschrift","Avenir Next",system-ui,sans-serif;
+  --land:#0a0c0e;--park:#10201a;--wood:#0e1b16;--sand:#1c1b18;--pitch:#132a20;--water:#0a2740;
+  --road:#30363b;--road-edge:#1a1e21;--lane:#59626a;--highway:#989ea3;--highway-edge:#61676c;--name:#d3dfe6;--name-halo:#0a0c0ee6;
+  --building:#23282c;--roofline:#f1f8fc73;--glass:#05070980;--lamp:#e6f1f8a6;--haze:#0a0c0ee6;
+  --pill:#0d1114;--pill-line:#ffffff40}
+/* The dial is as tall as both lines of an event, so the time stands at the left, straight under the name */
+[data-look=cockpit] .row:has(.far){min-height:72px;padding-right:83px}
+[data-look=cockpit] .row:has(.far) .info>.when{order:4;margin-left:0;text-align:left}
+[data-look=cockpit] .row:has(.far) .info>span:first-child{order:5;flex:0 1 auto}
+[data-look=cockpit] .far{position:absolute;top:50%;right:16px;display:grid;place-items:center;align-content:center;gap:0;width:56px;height:56px;margin-top:-28px;text-align:center}
+[data-look=cockpit] .far b{font-size:1.5rem}
+[data-look=cockpit] .far::before,[data-look=cockpit] .far::after{content:"";position:absolute;inset:0;border-radius:50%}
+[data-look=cockpit] .far::before{background:conic-gradient(from 225deg,#8fa3af 0,#fff calc(var(--near)*270deg),#3a434a 0 270deg,#0000 0);
+  -webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px))}
+[data-look=cockpit] .far::after{inset:5px;background:repeating-conic-gradient(from 224deg,var(--edge) 0 3deg,#0000 0 45deg);
+  -webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px)),conic-gradient(from 224deg,#000 0 272deg,#0000 0);-webkit-mask-composite:source-in;
+  mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px)),conic-gradient(from 224deg,#000 0 272deg,#0000 0);mask-composite:intersect}
+[data-look=cockpit] :is(#sheet,#view){box-shadow:0 0 0 1px var(--edge)}
+/* A round start button, like the one on a dashboard */
+[data-look=cockpit] #start.go{align-self:center;width:120px;height:120px;border-radius:50%;font-size:1.5rem;box-shadow:inset 0 0 0 5px var(--go),inset 0 0 0 7px var(--on-go)}
+@media(max-height:700px){[data-look=cockpit] #start.go{width:96px;height:96px;font-size:1.25rem}}
+@media(min-width:1000px) and (min-height:560px){[data-look=cockpit] #start.go{flex:none;width:92px;height:92px;margin-inline:auto;font-size:1.25rem}}

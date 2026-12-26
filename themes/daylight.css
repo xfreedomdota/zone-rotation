@@ -1,0 +1,22 @@
+/* Daylight: cool white and graphite, like the panel of an electric car. Made for strong sun.
+   Every event has a strip of 30 cells, one per minute: the fuller it is, the closer you are. Dark at night. */
+[data-look=daylight]{
+  --sheet:#edf1f4;--ink:#12181d;--mute:#46525c;--line:#bcc7cf;--press:#dfe6ea;--edge:#5d6a75;
+  --go:#161d23;--go-ink:#12181d;--curve:4px;--band:#161d23;--track:#161d23;--tick:#5d6a75;--note:#fff;--on-note:#12181d;
+  --soft:"DIN Alternate","Bahnschrift","Avenir Next",system-ui,sans-serif;
+  --land:#dfe5e9;--park:#c9d9cf;--wood:#b9cdc0;--water:#a9cbe0;--road:#fff;--road-edge:#aab5be;--highway:#69727a;--highway-edge:#4b545c;
+  --building:#f6f8f9;--roofline:#12181d40;--glass:#5d6a7533;--tree:#7ba08a;--tree2:#9ab8a5;--haze:#dfe5e9d9}
+[data-look=daylight].night{
+  --sheet:#13181c;--ink:#f3f7f9;--mute:#b0bcc5;--line:#313c45;--press:#1f272d;--edge:#75838e;
+  --go:#e9eff3;--on-go:#12181d;--go-ink:#f3f7f9;--band:#252e35;--track:#0b0f12;--tick:#75838e;
+  --land:#13181c;--park:#17251f;--wood:#15211b;--water:#10293c;--road:#333e47;--road-edge:#1f272d;--highway:#8b949b;--highway-edge:#59636b;
+  --building:#2b343b;--roofline:#f3f7f940;--glass:#0b0f1280;--tree:#24453a;--tree2:#305a4a;--haze:#13181ce6}
+[data-look=daylight] header{background:var(--band);color:#fff;margin-bottom:8px}
+[data-look=daylight] header :is(#date span,.plain){color:#fff;border-color:#9fb0bc}
+[data-look=daylight] header .plain:is(:hover,:active){background:#3a464f}
+[data-look=daylight] .row:has(.far){padding-bottom:24px}
+[data-look=daylight] .far::before,[data-look=daylight] .far::after{content:"";position:absolute;left:47px;right:16px;bottom:8px;height:9px;pointer-events:none}
+[data-look=daylight] .far::before{background:var(--track)}
+[data-look=daylight] .far::after{background:linear-gradient(var(--type) 0 0) 0/calc(var(--near)*100%) 100% no-repeat,linear-gradient(var(--tick) 0 0) 0/100% 2px no-repeat;
+  -webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(100%/30 - 2px),#0000 0 calc(100%/30));mask:repeating-linear-gradient(90deg,#000 0 calc(100%/30 - 2px),#0000 0 calc(100%/30))}
+[data-look=daylight] :is(.go,.plain,#find){border-radius:4px}

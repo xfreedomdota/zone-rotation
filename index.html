@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffffff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://tiles.openfreemap.org https://api-open.data.gov.sg">
+<meta name="robots" content="noindex">
+<title>Zone Rotation: what's on around you</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="vendor/maplibre-gl-5.24.2.css?v=38425883" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
+<link rel="stylesheet" href="map.css?v=38425883">
+<link rel="stylesheet" href="style.css?v=38425883">
+<link rel="stylesheet" href="mobile.css?v=38425883" media="not all and (min-width:1000px) and (min-height:560px)">
+<link rel="stylesheet" href="pc.css?v=38425883" media="(min-width:1000px) and (min-height:560px)">
+<script type="module" src="app.js?v=38425883"></script>
+<!-- The map library comes after the app on purpose: the list and Start don't wait for it. -->
+<script defer src="vendor/maplibre-gl-5.24.2.js?v=38425883" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF"></script>
+</head>
+<body>
+<main>
+  <div id="view">
+    <div id="map" role="region" aria-label="Map of where you are and the events around you"></div>
+    <p id="nomap" role="status">Loading the map…</p>
+    <div id="tools" role="group" aria-label="Map view" hidden>
+      <button type="button" id="follow" aria-pressed="true" aria-label="Follow me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 10.7l6.7 2.6L13.3 20z"/></svg></button>
+      <button type="button" id="town" aria-pressed="false" aria-label="Whole town"><b>Town</b></button>
+      <button type="button" id="tilt" aria-pressed="true" aria-label="3D view"><b>3D</b></button>
+    </div>
+  </div>
+
+  <div id="sheet">
+    <section id="welcome" aria-labelledby="hello">
+      <h1 id="hello">What's on around you</h1>
+      <button type="button" id="start" class="go">Start</button>
+      <p class="small">Your location stays on this <span class="phone">phone</span><span class="pc">computer</span>. The map service can see roughly which area you're viewing.</p>
+      <!-- The licences of the map ask for this credit: on the map, or here on the first screen. With "Map:" at the end of the list it can also be found later. -->
+      <p class="small">Map &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
+    </section>
+
+    <section id="home" aria-label="Today and this week" inert>
+      <header>
+        <h1 id="date" tabindex="-1">Today</h1>
+        <button type="button" id="open" class="plain" aria-expanded="false" aria-controls="filter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9m6 0h3M3 17h3m6 0h9"/><circle cx="15" cy="7" r="2.7"/><circle cx="9" cy="17" r="2.7"/></svg>Filter</button>
+      </header>
+      <p id="status" role="status" hidden></p>
+      <div id="list" class="scroll" role="region" aria-label="Events" tabindex="0">
+        <div id="now">
+          <div id="rain" aria-live="polite"></div>
+          <div id="roads"></div>
+          <div id="today"></div>
+        </div>
+        <div id="ahead">
+          <div id="week"></div>
+          <p id="found" class="small" hidden></p>
+          <p class="small">Check dates with the organiser. Minutes are estimates and don't include traffic. Map: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Rain: NEA via data.gov.sg, <a href="https://data.gov.sg/open-data-licence" target="_blank" rel="noopener">Singapore Open Data Licence</a>. Road trouble: LTA DataMall, <a href="https://datamall.lta.gov.sg/content/datamall/en/SingaporeOpenDataLicence.html" target="_blank" rel="noopener">LTA's open data licence</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="filter" role="dialog" aria-labelledby="filter-title" hidden>
+      <div id="types">
+        <header>
+          <h1 id="filter-title" tabindex="-1">Show on map</h1>
+          <button type="button" class="plain close">Close</button>
+        </header>
+        <div class="scroll">
+          <div class="both"><button type="button" id="all" class="plain">All</button><button type="button" id="none" class="plain">None</button><p class="small">Tap a name for its full list.</p></div>
+          <ul id="legend"></ul>
+          <div class="type"><span id="fly-name">Fly to events near me</span><button type="button" id="fly" class="switch" aria-labelledby="fly-name"><i></i></button></div>
+          <div class="type phone"><span id="big-name">Bigger letters</span><button type="button" id="big" class="switch" aria-labelledby="big-name"><i></i></button></div>
+        </div>
+      </div>
+      <div id="one" hidden>
+        <header>
+          <button type="button" id="back" class="plain" aria-label="Back to all types"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+          <h1 id="one-title" tabindex="-1"></h1>
+          <button type="button" class="plain close">Close</button>
+        </header>
+        <p id="count" role="status"></p>
+        <input id="find" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+        <ul id="places" class="scroll"></ul>
+      </div>
+    </section>
+
+    <div id="notes">
+      <div id="alert" role="alert"></div>
+      <div id="card" role="status"></div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
