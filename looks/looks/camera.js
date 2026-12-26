@@ -1,6 +1,6 @@
 // What REAL and HEAT share: one table with a character for every building, the shadows of the sun as a real shadow map,
 // street lamps along the real roads, and pictures that are made once at the start (walls, roofs, tree tops, grain). Nothing is downloaded.
-import { GLSL } from '../base.js?v=bbc8c30a';
+import { GLSL } from '../base.js?v=24e17b55';
 
 export const HEAD = `${GLSL}precision highp sampler2DArray; precision highp sampler2DShadow;\n`;
 export const dice = (a, b = 0) => { let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x51f15e, 0xc2b2ae35); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; x = Math.imul(x, 0x297a2d39); x ^= x >>> 15; return (x >>> 0) / 4294967296; };

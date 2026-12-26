@@ -365,6 +365,8 @@ export class Town {
   }
   dress() {   // makes its programs, once
     const { style, gl } = this; let own = this.worn.get(style);
+    for (const place of [5, 6, 9, 10, 11, 12, 13, 14, 15]) { gl.activeTexture(gl.TEXTURE0 + place); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); }   // the last look's: one of another kind there would stop this one from drawing
+    gl.activeTexture(gl.TEXTURE0);
     if (!own) { own = Object.fromEntries(this.begin(style).map(([name, made]) => { try { return [name, this.made(made)]; } catch (e) { throw new Error(`${style.id} ${name}: ${e.message}`); } })); this.own = own; style.prepare?.(this, gl); this.worn.set(style, own); this.opened = Math.max(this.opened, this.opened < 0 ? -1e9 : performance.now()); }
     this.own = own; this.cover();
   }
@@ -399,7 +401,7 @@ export class Town {
     const { gl } = this; gl.bindFramebuffer(gl.FRAMEBUFFER, s.frame); gl.viewport(0, 0, s.w, s.h); gl.disable(gl.STENCIL_TEST); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true); gl.depthMask(true);
     s.deep ? gl.enable(gl.DEPTH_TEST) : gl.disable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthRange(0, 1); gl.clearColor(...color); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | (s.deep ? gl.DEPTH_BUFFER_BIT : 0)); this.tables();
   }
-  bind(place, s) { const { gl } = this; gl.activeTexture(gl.TEXTURE0 + place); gl.bindTexture(gl.TEXTURE_2D, s.t ?? s); gl.activeTexture(gl.TEXTURE0); }   // places 0 to 4, 7 and 8 are taken: 5, 6 and 9 to 15 are yours
+  bind(place, s) { const { gl } = this; gl.activeTexture(gl.TEXTURE0 + place); gl.bindTexture(gl.TEXTURE_2D, s.t ?? s); gl.activeTexture(gl.TEXTURE0); }   // places 0 to 4, 7 and 8 are taken: 5, 6 and 9 to 15 are yours. Bind them for every picture: another look may have been there
   full() { const { gl } = this; gl.bindVertexArray(this.v.none); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   // The ground: runs right after the map's own ground and roads, before event areas, one-way arrows and everything that stands up.
   carpet = { id: 'carpet', type: 'custom', renderingMode: '2d', render: gl => {

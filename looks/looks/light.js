@@ -6,8 +6,8 @@
 //   before  who stands in front at every pixel (sheet "who"), for the back edges
 //   ground  plate, grid, roads, water and the round rim, from marks the map leaves behind (see MARK)
 //   draw    copy of the ground > walls, roofs, landmarks > back edges > roof lines > trees > the light on the rim
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=bbc8c30a';
-import * as marina from './marina.js?v=bbc8c30a';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=24e17b55';
+import * as marina from './marina.js?v=24e17b55';
 
 const INK = {   // the colours of the look, night and day
   night: { room: '#04070C', plate: '#0B1C28', grid: '#173746', skin: '#8FC7DA', line: '#D5F1FA', road: '#5C6B73', edge: '#DCEAF0', fast: '#525F68', lane: '#F2F6F8', water: '#04090F', shore: '#2C6A82', tree: '#5FAE97' },
@@ -275,6 +275,15 @@ export function pull(town) {
   const m = town.m, [x, y] = town.at, spot = (a, b, z) => [m[2] * a + m[6] * b + m[10] * z + m[14], m[3] * a + m[7] * b + m[11] * z + m[15]], p = spot(x, y, 0), q = spot(town.eye[0], town.eye[1], town.eye[2] * 0.5), slope = (q[0] - p[0]) / (q[1] - p[1]);
   return Math.min(0, p[0] - slope * p[1]) * 0.0015;
 }
+// While a look opens, the names, the pins, the areas and the light over events wait until the town stands: nothing in the first three quarters, everything at the end. Gives back how much of it shows now. All my looks use this.
+let began = 0, held = false;
+export function late(town, now) {
+  const much = Math.min(1, Math.max(0, now.open * 4 - 3)), names = document.querySelector('#map > .names'), { style, map } = town, hold = !much;
+  if (town.pinned) { if (names) names.style.opacity = much; } else if (now.open < 1 && began !== town.opened) { began = town.opened; names?.animate([{ opacity: 0 }, { opacity: 0, offset: Math.max(0, (0.75 - now.open) / (1 - now.open)) }, { opacity: 1 }], (1 - now.open) * style.opening); }   // an animation ends by itself, whatever happens to the look meanwhile
+  if (hold !== held) { held = hold; setTimeout(() => { if (town.style === style) for (const [id, k] of [['area', 'fill-opacity'], ['area-edge', 'line-opacity']]) map.setPaintProperty(id, k, hold ? 0 : style.map[id]?.[k] ?? 1); }); }
+  return much;
+}
+export const beams = (town, much) => { if (much) town.beam('beam', much < 1 ? { uStrong: ['uniform1f', 0.75 * much] } : {}); };
 const dyes = town => { const c = INK[town.look.night ? 'night' : 'day'], all = { uRim: ['uniform3f', ...rim], uMe2: ['uniform2f', ...(town.me[0] ? town.me : town.at)], uUnder: ['uniform1i', 5], uWho: ['uniform1i', 6], uFocus2: ['uniform1f', town.focus], uReach: ['uniform1f', REACH] }; for (const [k, name] of Object.entries({ room: 'uRoom', plate: 'uPlate', grid: 'uGrid', skin: 'uSkin', line: 'uLine', road: 'uRoad', edge: 'uEdge2', fast: 'uFast', lane: 'uLane', water: 'uWater', shore: 'uShore', tree: 'uTree' })) all[name] = numbers(c[k]); return all; };
 
 export default {
@@ -315,6 +324,6 @@ export default {
     all.uPull = ['uniform1f', pull(town)]; town.use('crest', all); walls(town, runs); marina.lines(town, 'sandsLine', { ...all, uBehind: ['uniform1f', 0] });
     if (woods.length) { town.use('tree', all); trees(town, woods); }
     gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.depthMask(true);
-    town.beam();
+    beams(town, late(town, now));
   },
 };

@@ -2,10 +2,10 @@
 // Every building is filled with the colour of the ground, so it hides what's behind it. All lines are ribbons, equally thick everywhere. The event is the only solid thing.
 //   before  who stands in front at every second pixel (sheet "whose"), for a building's own back edges
 //   ground  the net on the land, the net on the water, the shore and the rails of the roads, from marks the map leaves behind (see MARK)
-//   draw    boxes with their net > landmarks > own back edges > edges > trees > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=bbc8c30a';
-import * as marina from './marina.js?v=bbc8c30a';
-import { OWN, RIBBON, OUT, numbers, pull } from './light.js?v=bbc8c30a';
+//   draw    boxes with their net > landmarks > own back edges > edges > trees > at night a small glow > the light over events
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=24e17b55';
+import * as marina from './marina.js?v=24e17b55';
+import { OWN, RIBBON, OUT, numbers, pull, late, beams } from './light.js?v=24e17b55';
 
 const INK = {   // the colours of the look, night and day
   night: { base: '#020507', gap: '#10191E', rail: '#F4FBFF', side: '#A9C3CE', land: '#14313D', water: '#123A5E', shore: '#3F86B5', edge: '#B9D3DE', mesh: '#3D6373', tree: '#2F7A5C', lit: '#FFF3D2' },
@@ -53,12 +53,12 @@ void main() {
   if (vRay.z * uFocus < .02) { color = vec4(uBase, 1.); return; }   // above the horizon: nothing
   float far = 1. / vRay.z, q = far / uFull; vec2 at = (uHere + vRay.xy * far) * .25, ex = dFdx(at), ey = dFdy(at);   // in metres
   float e = sqrt(max(dot(ex, ex), dot(ey, ey)));   // how many metres one pixel covers
-  vec3 wide = uWide * uFocus / far, sure = smoothstep(vec3(1.3), vec3(3.), vec3(7.5, 11., 20.) / e);   // how many pixels wide roads are here. sure: 0 where they'd turn into dots
+  vec3 wide = uWide * uFocus / far, sure = smoothstep(vec3(1.2), vec3(2.6), vec3(7.5, 11., 20.) / e);   // how many pixels wide roads are here. sure: 0 where they'd turn into dots
   // A rail runs right beside a road: every pixel from where you can just reach that road. So where two roads meet, both stay open.
   // Where a road gets thinner than the map can draw it, the average of the spots around gives one soft line instead of dashes.
   vec2 r1 = uPixel * uPt * mix(1.6, mix(.4, 1.2, smoothstep(2., 7., wide.x)), sure.x), r2 = uPixel * uPt * mix(2., mix(.6, 2.2, smoothstep(2., 10., wide.y)), sure.y); vec4 m = look(vAt), near = m, by = m, soft = m;
   for (int i = 0; i < 8; i++) { vec4 a = look(vAt + AROUND[i] * r1), b = look(vAt + AROUND[i] * r2); near = max(near, a); by = max(by, b); soft += a + b; }
-  soft *= .0588 * 1.3;
+  soft *= .0588 * mix(.7, 1.2, uNight);
   float wet = smoothstep(.2, .8, m.w), inside = min(m.r * 2. + m.g + m.b, 1.);
   vec3 c = mix(uBase, uLand, lines(vec3(at / 20., .5), uPt * .5).x * (1. - wet));
   c = mix(c, uWater, lines(vec3(at.y, at.y * .5 + at.x * .866, at.y * .5 - at.x * .866) / 39., uPt * .5).x * wet);   // triangles of 45 metres
@@ -68,7 +68,7 @@ void main() {
   c = mix(c, mix(uSide, uGap, open.x), min(m.r * 2., 1.) * sure.x); c = mix(c, mix(uRail, uGap, open.y), m.g * sure.y);
   c = mix(c, uRail, max(by.b * sure.z, soft.b * (1. - sure.z)) * (1. - m.b * sure.z)); c = mix(c, mix(uRail, uGap, open.z), m.b * sure.z);
   c = mix(c, uSide, smoothstep(.5, 1., min(m.g, m.b)) * (1. - smoothstep(.3, .8, e)));   // the dashed middle of a highway
-  color = vec4(mix(uBase, c, (1. - smoothstep(${END * 0.66}, ${END}, q)) * smoothstep(0., .15, uOpen)), 1.);
+  color = vec4(mix(uBase, c, (1. - smoothstep(1.2, ${END - 0.1}, q)) * smoothstep(0., .15, uOpen)), 1.);
 }`];
 
 // ---------------- what stands up ----------------
@@ -149,7 +149,7 @@ const TREE = [`${GLSL}${HEIGHT}${RISE}
 layout(location=0) in vec3 aWire; layout(location=1) in vec3 aSide; layout(location=2) in vec2 aAt; layout(location=3) in vec2 aLook; uniform vec2 uGrow, uTrees; out vec3 vSide; flat out float vFaint;   // aSide: 0 at the ribs on both sides and at the ring. uTrees: from how far to how far
 void main() {
   float far = (uMatrix * vec4(aAt, 0., 1.)).w / uFull, r = aLook.x * .05 * uGrow.x * smoothstep(.5, .9, uOpen) * (1. - smoothstep(${END - 1.1}, ${END - 0.8}, far)); if (far < uTrees.x || far >= uTrees.y || r < .3) { ${OUT} }
-  float turn = aLook.y * .7, c = cos(turn), s = sin(turn); gl_Position = uMatrix * vec4(aAt + mat2(c, s, -s, c) * aWire.xy * r * 4., aWire.z * r * (.86 + .3 * fract(aLook.y * .37)), 1.); vSide = aSide; vFaint = mix(1., .4, smoothstep(.7, 2., far));
+  float turn = aLook.y * .7, c = cos(turn), s = sin(turn); gl_Position = uMatrix * vec4(aAt + mat2(c, s, -s, c) * aWire.xy * r * 4., aWire.z * r * (.86 + .3 * fract(aLook.y * .37)), 1.); vSide = aSide; vFaint = mix(.85, .4, smoothstep(.7, 2., far));
 }`, `${GLSL} in vec3 vSide; flat in float vFaint; uniform vec3 uTree; uniform float uNight, uPt; out vec4 color;
 void main() { vec3 a = dFdx(vSide), b = dFdy(vSide), l = vSide / (sqrt(a * a + b * b) + 1e-6); float k = clamp(uPt * .3 + .5 - min(l.x, min(l.y, l.z)), 0., 1.) * vFaint; color = vec4(mix(mix(vec3(1.), uTree, k), uTree * k, uNight), 1.); }`];
 const RING = [`${GLSL}${HEIGHT}${RISE}
@@ -159,6 +159,19 @@ void main() {
   vSpot = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; gl_Position = uMatrix * vec4(aAt + vSpot * r * 4., r * (.86 + .3 * fract(aLook.y * .37)), 1.); vFaint = mix(1., .4, smoothstep(.7, 2., far));
 }`, `${GLSL} in vec2 vSpot; flat in float vFaint; uniform vec3 uTree; uniform float uNight, uPt; out vec4 color;
 void main() { float r = length(vSpot), w = max(length(vec2(dFdx(r), dFdy(r))), 1e-5), k = clamp(uPt * .3 + .5 - abs(1. - uPt * .3 * w - r) / w, 0., 1.) * mix(1., .35, smoothstep(.12, .4, w)) * vFaint; color = vec4(mix(mix(vec3(1.), uTree, k), uTree * k, uNight), 1.); }`];
+
+// At night bright lines have a small glow: the picture four times smaller, blurred, and added on top. White lines glow blue, coloured ones in their own colour.
+const BRIGHT = [FULL, `${GLSL} in vec2 vAt; uniform sampler2D uUnder; uniform vec2 uPixel; out vec4 color; vec3 at(float x, float y) { return texture(uUnder, vAt + uPixel * vec2(x, y)).rgb; }
+void main() { vec3 c = (at(-1., -1.) + at(1., -1.) + at(-1., 1.) + at(1., 1.)) * .25; float most = max(c.r, max(c.g, c.b)), pure = 1. - min(c.r, min(c.g, c.b)) / max(most, .01); color = vec4(max(c - .07, 0.) * mix(vec3(.35, .72, 1.), vec3(1.), smoothstep(.15, .5, pure)), 1.); }`];
+const BLUR = [FULL, `${GLSL} in vec2 vAt; uniform sampler2D uSoft; uniform vec2 uStep; out vec4 color;
+void main() { color = texture(uSoft, vAt) * .227 + (texture(uSoft, vAt + uStep * 1.385) + texture(uSoft, vAt - uStep * 1.385)) * .316 + (texture(uSoft, vAt + uStep * 3.231) + texture(uSoft, vAt - uStep * 3.231)) * .07; }`];
+const GLOW = [FULL, `${GLSL} in vec2 vAt; uniform sampler2D uSoft; out vec4 color; void main() { color = vec4(texture(uSoft, vAt).rgb * .5, 0.); }`];
+function glow(town, gl, now, all) {
+  const w = now.w >> 2, h = now.h >> 2, under = town.sheet('under', now.w, now.h), a = town.sheet('soft', w, h), b = town.sheet('soft2', w, h); all.uSoft = ['uniform1i', 9];
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, under.t); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, now.w, now.h); gl.activeTexture(gl.TEXTURE0);
+  town.onto(a); town.use('bright', all); town.full(); town.bind(9, a); town.onto(b); town.use('blur', { ...all, uStep: ['uniform2f', 1 / w, 0] }); town.full(); town.bind(9, b); town.onto(a); town.use('blur', { ...all, uStep: ['uniform2f', 0, 1 / h] }); town.full(); town.bind(9, a);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, now.w, now.h); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); town.use('glow', all); town.full(); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+}
 
 // ---------------- things worked out once ----------------
 // For every corner: how far along the walls it is (a whole number of squares at every sharp corner, so the net fits), its upright, and where it lies on the net of the roof, which is turned along the longest wall.
@@ -252,7 +265,7 @@ export default {
     night: { '--condo': '#B98D78', '--nightlife': '#5D4A66', '--event': '#FFC52E', '--pill': '#04090CEE', '--pill-ink': '#F4FBFF', '--pill-line': '#3D6373AA', '--name': '#F4FBFF', '--name-halo': '#10191EE6', '--number': '#DDEBF1', '--number-halo': '#020507E6', '--arrow': '#6F8B97', '--haze': '#020507FF', '--land': '#020507' },
     day: { '--nightlife': '#BBA3E8', '--event': '#FFB81C', '--pill': '#FFFFFF', '--pill-ink': '#0B151B', '--pill-line': '#1B2A3340', '--name': '#0B151B', '--name-halo': '#FFFFFFF2', '--number': '#0B151B', '--number-halo': '#E4EAEDE6', '--arrow': '#8A9AA3', '--haze': '#E4EAEDFF', '--land': '#E4EAED' },
   },
-  programs: { ground: GROUND, wall: WALL, roof: ROOF, edges: EDGES, who: WHO, whoRoof: WHO_ROOF, whoShape: WHO_SHAPE, whoSands: WHO_SANDS, shape: SHAPE, frame: FRAME, sands: SANDS, sandsLine: SANDS_LINE, tree: TREE, ring: RING },
+  programs: { ground: GROUND, wall: WALL, roof: ROOF, edges: EDGES, who: WHO, whoRoof: WHO_ROOF, whoShape: WHO_SHAPE, whoSands: WHO_SANDS, shape: SHAPE, frame: FRAME, sands: SANDS, sandsLine: SANDS_LINE, tree: TREE, ring: RING, bright: BRIGHT, blur: BLUR, glow: GLOW },
   prepare(town, gl) {
     marina.place(town); gl.bindVertexArray(null);
     const buffer = (data, kind = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(kind, b); gl.bufferData(kind, data, gl.STATIC_DRAW); return b; }, vao = (each, fill) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); fill(); for (const i of each) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); } return v; };
@@ -284,6 +297,7 @@ export default {
     gl.enable(gl.DEPTH_TEST); town.use('edges', all); walls(town, close, 3); walls(town, runs, 1); frame(town, all); marina.lines(town, 'sandsLine', all);
     if (woods.length) { trees(town, all, true); trees(town, all, false); }
     gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.depthMask(true);
-    town.beam();
+    if (dark) glow(town, gl, now, all);
+    beams(town, late(town, now));
   },
 };
