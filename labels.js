@@ -1,6 +1,6 @@
 // Names on the map, drawn on a clear sheet over it. Every place gets a label with its type's icon and colour.
 // Names never cover each other: the most important go first, and what doesn't fit shows only its icon.
-import { saysNumber } from './screen-logic.js?v=bc3cce64';
+import { saysNumber } from './screen-logic.js?v=796302d0';
 
 export const ICONS = {   // drawn in a 16 by 16 box
   event: 'M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z', club: 'M6 2v8.3A2.8 2.8 0 1 0 8 13V5l5-1.200V1z', bar: 'M2 2h12L9 8v5h3v2H4v-2h3V8z',

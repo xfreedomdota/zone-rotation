@@ -1,9 +1,9 @@
 // REAL: the town as a drone's normal camera sees it. Everything is computed: no photos, no downloads.
 // How it works: before each picture the sun looks at the town once (a shadow map), at night the street lamps are drawn into a small light picture.
 // Then ground, walls, roofs, machines, landmarks and trees are shaded once, all with the same light, haze and film curve.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=bc3cce64';
-import * as marina from './marina.js?v=bc3cce64';
-import { HEAD, KIT, MARKS, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=bc3cce64';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=796302d0';
+import * as marina from './marina.js?v=796302d0';
+import { HEAD, KIT, MARKS, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=796302d0';
 
 /* ---------- light, film and colours ---------- */
 
@@ -154,15 +154,15 @@ void main() {
   vec3 n = normalize(vFace), eye = normalize(vec3((uEye3.xy - vAt.xy) * .25, uEye3.z - vAt.z)); if (dot(n, eye) < 0.) n = -n;
   vec2 g = vGrid / vec2(vStuff == 6u ? 5.5 : 3., vStuff == 6u ? 5. : 3.5), w = max(fwidth(g), 1e-4), r = (1. - smoothstep(vec2(.06), vec2(.06) + w * 1.5, abs(fract(g - .5) - .5))) * (1. - smoothstep(.2, .6, w)); float seam = max(r.x, r.y);
   vec3 c = ${seen('#c9c7c0')}; float glass = 0.;
-  if (vStuff == 0u) c = ${seen('#b9b4a8')}; else if (vStuff == 2u) { c = ${seen('#4d5a60')}; glass = 1.; } else if (vStuff == 3u) c = ${seen('#6a6b6b')}; else if (vStuff == 5u) c = ${seen('#4f6632')};
+  if (vStuff == 0u) c = ${seen('#b9b4a8')}; else if (vStuff == 2u) { c = ${seen('#4d5a60')}; glass = 1.; } else if (vStuff == 3u) c = ${seen('#6a6b6b')}; else if (vStuff == 5u) c = mix(${seen('#3c5128')}, ${seen('#74824a')}, grain(vec2(vGrid.x, vAt.z) / 13.).b) * (.6 + .8 * grain(vec2(vGrid.x, vAt.z) / 31.).g);
   else if (vStuff == 6u) { c = mix(${seen('#5c6a70')}, ${seen('#d2d2cc')}, seam); glass = 1. - seam; } else if (vStuff == 7u) c = ${seen('#c3c4c1')} * (1. - .22 * r.y);
   float rod = 1.; if (vRods > 0.) { float q = vGrid.x / 1.3, e = fwidth(q); rod = mix(1. - smoothstep(.12, .12 + e * 1.5, abs(fract(q) - .5) * .9), .45, smoothstep(.25, .7, e)); c *= mix(.3, 1.15, rod); }   // the tops of the Supertrees are made of thin steel rods
   c *= .88 + .24 * grain(vAt.xy * .25 / 29. + vAt.z / 47.).r; c = tinted(c, vPlace);
   float sun = max(dot(n, uToSun), 0.), corner = 1. - .4 * exp(-vAt.z / 3.); if (sun > 0.) sun *= sunny(vAt.xyz + n * vec3(6., 6., 1.6), 1.5);
   vec3 sky = mix(vec3(.17, .16, .14), SKY, .5 + .5 * n.z), back = reflect(-eye, n);
-  vec3 l = c * (SUN * sun * (1. - uNight) + mix(sky, vec3(.026, .031, .042) + vec3(.2, .205, .21) * exp(-vAt.z / 14.), uNight) * corner);
+  vec3 l = c * (SUN * sun * (1. - uNight) + mix(sky, vec3(.026, .031, .042) + vec3(.2, .205, .21) * exp(-vAt.z / 14.) * (vStuff == 5u ? 3.5 : 1.), uNight) * corner);
   l = mix(l, mix(vec3(.05, .055, .055), mist(), smoothstep(-.05, .5, back.z)) * mix(1., .5, uNight) * (.15 + .5 * pow(1. - max(dot(eye, n), 0.), 3.)) + l * .55, glass * .75);
-  if (vStuff == 4u) l += vec3(.9, .95, 1.) * mix(.5, .02 + .2 * rod, vRods) * uNight; else l += vec3(.9, .95, 1.) * .035 * uNight * (vStuff == 2u || vStuff == 6u ? 2.5 : 1.);
+  if (vStuff == 4u) l += vec3(.9, .95, 1.) * mix(.5, (.02 + .2 * rod) * (.45 + .75 * smoothstep(-.6, .5, n.z)), vRods) * uNight; else if (vStuff != 5u) l += vec3(.9, .95, 1.) * .035 * uNight * (vStuff == 2u || vStuff == 6u ? 2.5 : 1.);
   color = vec4(film(haze(l, vAt.w, vAt.xy)), 1.);
 }`];
 
@@ -205,9 +205,9 @@ void main() {
   vAt = vec4(aAt + p.xy * 4., max(h + p.z, .1), 0.); gl_Position = uMatrix * vec4(vAt.xyz, 1.); vAt.w = gl_Position.w; vUv = vec3(q.x * .5 + .5, q.y * .5 + .5, floor(own.w * 4.)); vOwn = own; vOwn.w = own.z > .5 ? 1. : -1.;
   vec3 top = vec3(aAt, h + r * .9); vLit = vec3(sunny(top + vec3(uRight.xy * q.x * r * 2., q.y * r * .25), 2.), uNight > 0. ? street(uMatrix * vec4(aAt + p.xy * 5.5, 0., 1.)) : 0., r > .05 ? 1. : 0.);
 }`, `${HEAD}${HEIGHT}${CAMERA}
-${GRAIN}in vec3 vUv; in vec4 vAt; in vec3 vLit; flat in vec4 vOwn; uniform sampler2DArray uLeaves; uniform vec3 uRight, uUp, uBack, uToSun; out vec4 color;
+${GRAIN}in vec3 vUv; in vec4 vAt; in vec3 vLit; flat in vec4 vOwn; uniform sampler2DArray uLeaves; uniform sampler2D uMask; uniform vec2 uPixel; uniform vec3 uRight, uUp, uBack, uToSun; out vec4 color;
 void main() {
-  vec4 t = texture(uLeaves, vUv); float a = clamp((t.a - .5) / max(fwidth(t.a), .02) + .5, 0., 1.) * vLit.z; if (a < .02) discard;
+  vec4 t = texture(uLeaves, vUv); float a = clamp((t.a - .5) / max(fwidth(t.a), .02) + .5, 0., 1.) * vLit.z; vec3 under = texture(uMask, gl_FragCoord.xy * uPixel).rgb; a *= 1. - .9 * smoothstep(.36, .5, min(under.r, under.g) - under.b); if (a < .02) discard;   // the line around an event shows through
   vec2 b = (t.rg - .502) * 2.3; vec3 n = normalize(uRight * b.x * vOwn.w + uUp * b.y + uBack * sqrt(max(1. - dot(b, b), .06)) * .8);
   vec3 c = mix(mix(${seen('#3a5429')}, ${seen('#6f7a3a')}, vOwn.x * vOwn.x), ${seen('#4f6a3c')}, .5 * vOwn.y) * (.3 + 1.05 * t.b) * (.62 + .76 * grain(vUv.xy * .9 + vOwn.xy * 7.).b);
   c = mix(c, dot(c, vec3(.3, .6, .1)) * vec3(.88, 1.06, .96), .6 * uNight);
@@ -251,7 +251,7 @@ void main() {
     vec3 eye = normalize(vec3((uEye3.xy - at) * .25, uEye3.z)); float wind = grain(vec2(p.x * .8 + p.y * .45, p.y * 2.1 - p.x * .9) / 640.).r;   // smooth and rough patches, as the wind makes them
     vec2 swell = grain(mat2(.8, .6, -.6, .8) * p / 113.).rg - .5, ripple = (grain(p / 9.7).gb - .5) * (1. - smoothstep(.1, .45, dot_)), wave = swell * .04 + (grain(mat2(.6, -.8, .8, .6) * p / 37.).gr - .5) * .06 * (1. - smoothstep(.7, 2.4, dot_)) + ripple * .13; wave *= .45 + 1.1 * wind;
     vec3 n = normalize(vec3(wave, 1.)), back = reflect(-eye, n); float mirror = .035 + .965 * pow(1. - max(dot(eye, n), 0.), 5.);
-    vec4 houses = texture(uMirror, clamp(vAt + ripple * vec2(.012, .07) + swell * vec2(.002, .012), .002, .998)); houses.rgb *= houses.rgb * 4. * mix(1., .6 + 1.8 * smoothstep(.35, .7, grain(p / 17.).b * .5 + grain(p.yx / 41.).g * .5), uNight);   // the houses upside down
+    vec4 houses = texture(uMirror, clamp(vAt + ripple * vec2(.012, .07) + swell * vec2(.002, .012), .002, .998)); houses.rgb *= houses.rgb * 4. * mix(1., .5 + 1.7 * smoothstep(.28, .78, grain(p / 17.).b * .7 + grain(p.yx / 53.).b * .3), uNight);   // the houses upside down
     vec3 above = mix(mix(${glow('#b4c6d4')}, ${glow('#7fa3c0')}, smoothstep(.2, .9, back.z)), ${glow('#151b23')}, uNight);
     vec3 deep = ${seen('#66807a')} * mix(SUN * (.35 + .65 * sun) * .6 + SKY * .5, vec3(.022, .027, .034), uNight) * (.8 + .3 * slow.r) * (1.02 - .16 * wind) * (1. + .5 * (ripple.x + ripple.y));
     l = mix(l, deep + (above * (1. - houses.a) + houses.rgb) * min(mirror * mix(3., 5., uNight), mix(1., .7, uNight)), water);
@@ -292,7 +292,7 @@ ${list('WALLS', WALLS)}void main() {
   vec4 film_ = place(s.look); float sun = max(dot(vec3(along.y, -along.x, 0.) / max(length(along), .01), uToSun), 0.);
   vTone = mix(WALLS[k.x >> 4] * .62 * (${v3(SUN)} * sun + ${v3(SKY)} * .5), vec3(.03), uNight); vTone = mix(vTone, pow(film_.rgb, vec3(2.2)) * mix(.55, .6, uNight), max(film_.a, 0.));
 }`, `${HEAD} flat in vec3 vTone; flat in vec2 vOwn; in float vAlong; uniform float uNight; out vec4 color;
-void main() { float r = fract(sin(floor(vAlong) * 12.9 + vOwn.x * 311.) * 4375.5), w = fwidth(vAlong); color = vec4(sqrt(min(vTone + uNight * vec3(.95, .97, 1.) * vOwn.y * mix(.11, r * r * r * .5, 1. - smoothstep(.2, .7, w)), 4.) * .25), 1.); }`];
+void main() { float r = fract(sin(floor(vAlong) * 12.9 + vOwn.x * 311.) * 4375.5), w = fwidth(vAlong); color = vec4(sqrt(min(vTone + uNight * vec3(.95, .97, 1.) * vOwn.y * mix(.17, r * r * r * .42, 1. - smoothstep(.2, .7, w)), 4.) * .25), 1.); }`];
 const MIRROR_LAMP = [`${HEAD}${HEIGHT} layout(location=0) in vec4 aLamp; layout(location=1) in vec2 aMore; uniform vec2 uPixel; out float vStrong;
 void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; gl_Position = uMatrix * vec4(aLamp.xy, -8.6, 1.); float d = gl_Position.w / uFocus; vStrong = aMore.y / max(d, .6); gl_Position.xy += q * uPixel * vec2(3.2, 11.) * gl_Position.w; }`, `${HEAD} in float vStrong; out vec4 color; void main() { color = vec4(vec3(.9, .93, .95) * min(vStrong, 1.), .3); }`];
 const SMEAR = [FULL, `${HEAD} in vec2 vAt; uniform sampler2D uMirror; uniform float uNight; out vec4 color;
@@ -419,7 +419,7 @@ export default {
   hands(town, gl) { town.bind(5, own.kit); town.bind(6, own.sun.t); town.bind(12, own.light); town.bind(14, own.wet); put(gl, 9, own.fronts); put(gl, 10, own.roofs); put(gl, 11, own.grain); put(gl, 13, own.leaves); },   // puts all pictures in their places
   ground(town, gl) { town.mask(); this.hands(town, gl); town.use('ground', own.extra); town.full(); },
   draw(town, gl, { night }) {
-    this.hands(town, gl); const [near, rest] = own.runs;
+    if (town.woods.length) town.mask(); this.hands(town, gl); const [near, rest] = own.runs;
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('wall', own.extra); walls(town, near, 8); walls(town, rest); gl.disable(gl.CULL_FACE);
     town.use('roof', own.extra); town.roofs(town.runs); town.use('box', own.extra); town.boxes(town.runs); town.shapes('shape', own.extra); marina.draw(town, 'sands', own.extra);
     if (town.woods.length) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); town.use('tree', own.extra); trees(town, town.woods, 4, gl.TRIANGLE_STRIP); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); }

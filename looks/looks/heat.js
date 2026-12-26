@@ -2,9 +2,9 @@
 // At night warm is light, by day warm is dark: real heat cameras have both.
 // How it works: ground, walls, roofs, machines, landmarks and trees only say how warm they are. view() turns that into grey, or into the colour of a place that's open.
 // At the end the whole picture goes through LENS once: a bit soft, with a thin ring around hot things, as in a real one.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=bc3cce64';
-import * as marina from './marina.js?v=bc3cce64';
-import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=bc3cce64';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=796302d0';
+import * as marina from './marina.js?v=796302d0';
+import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=796302d0';
 
 const CAMERA = `
 uniform vec4 uFar; uniform float uOpen, uNight;
@@ -101,9 +101,9 @@ void main() {   // flat pictures that always face you
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float far = (uMatrix * vec4(aAt, 0., 1.)).w, r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, far)) * (mod(aLook.y, 2.) < .5 ? .9 : 1.24); vec4 own = fract(aLook.y * vec4(.173, .37, .71, .113) + aLook.x * .031); r *= .8 + own.y * own.y;
   vec3 p = (uRight * q.x * (own.z > .5 ? 1. : -1.) + uUp * q.y) * r * 1.12; gl_Position = uMatrix * vec4(aAt + p.xy * 4., max(r * (.95 + .35 * own.y) + p.z, .1), 1.); vFar = gl_Position.w; vUv = vec3(q * .5 + .5, floor(own.w * 4.)); vOwn = own.x;
 }`, `${HEAD}${CAMERA}
-in vec3 vUv; in float vFar; flat in float vOwn; uniform sampler2DArray uLeaves; out vec4 color;
+in vec3 vUv; in float vFar; flat in float vOwn; uniform sampler2DArray uLeaves; uniform sampler2D uMask; uniform vec2 uPixel; out vec4 color;
 void main() {
-  vec4 t = texture(uLeaves, vUv); float a = clamp((t.a - .5) / max(fwidth(t.a), .02) + .5, 0., 1.); if (a < .02) discard;
+  vec4 t = texture(uLeaves, vUv); float a = clamp((t.a - .5) / max(fwidth(t.a), .02) + .5, 0., 1.); vec3 under = texture(uMask, gl_FragCoord.xy * uPixel).rgb; a *= 1. - .9 * smoothstep(.36, .5, min(under.r, under.g) - under.b); if (a < .02) discard;   // the line around an event shows through
   float up = (t.g - .5) * 2.; color = vec4(view(mix(.12 + .06 * vOwn - .05 * up, .29 + .1 * vOwn - .1 * up, uNight) + .34 * (t.b - .55) * mix(-.7, 1., uNight), vec4(0.), vFar), a);   // the top gives its heat to the sky, inside it stays warm
 }`];
 const GROUND = [FULL, `${HEAD}${HEIGHT}${HOOD}${CAMERA}${GRAIN}
@@ -150,7 +150,7 @@ export default {
   hands(gl) { put(gl, 11, own.grain); put(gl, 13, own.leaves); },
   ground(town, gl) { town.mask(); this.hands(gl); town.use('ground', own.extra); town.full(); },
   draw(town, gl) {
-    this.hands(gl);
+    if (town.woods.length) town.mask(); this.hands(gl);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('wall', own.extra); town.walls(town.runs); gl.disable(gl.CULL_FACE);
     town.use('roof', own.extra); town.roofs(town.runs); town.use('box', own.extra); town.boxes(town.runs); town.shapes('shape', own.extra); marina.draw(town, 'sands', own.extra);
     if (town.woods.length) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); town.use('tree', own.extra); trees(town, town.woods, 4, gl.TRIANGLE_STRIP); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); }
