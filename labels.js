@@ -1,6 +1,6 @@
 // Names on the map, drawn on a clear sheet over it. Every place gets a label with its type's icon and colour.
 // Names never cover each other: the most important go first, and what doesn't fit shows only its icon.
-import { saysNumber } from './screen-logic.js?v=b613e0b3';
+import { saysNumber } from './screen-logic.js?v=e2f043a7';
 
 export const ICONS = {   // drawn in a 16 by 16 box
   event: 'M8 1l2 5h5l-4 3 2 6-5-4-5 4 2-6-4-3h5z', club: 'M6 2v8.3A2.8 2.8 0 1 0 8 13V5l5-1.200V1z', bar: 'M2 2h12L9 8v5h3v2H4v-2h3V8z',
@@ -9,14 +9,14 @@ export const ICONS = {   // drawn in a 16 by 16 box
   condo: 'M3 1h7v3h3v11H9v-3H7v3H3zm2 2v2h1V3zm2.500 0v2h1V3zM5 7v2h1V7zm2.500 0v2h1V7z', road: 'M8 1l7.500 14H.5zM7 6v4h2V6zm0 5.500v2h2v-2z',
   landmark: 'M3 1h2v1h9l-3 3 3 3H5v7H3z', rain: 'M4.500 9.500a3 3 0 0 1 0-6A4.200 4.200 0 0 1 12.600 4.500a2.550 2.550 0 0 1-.1 5zM5 11h1.600l-1.200 4H3.800zM8.200 11h1.600l-1.200 4H7zM11.400 11H13l-1.200 4h-1.600z',
   caltex: 'M2 2a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5.500h.5A2 2 0 0 1 11.500 9.500v2.300a.8.8 0 0 0 1.600 0V7.500A1.500 1.500 0 0 1 12 6V4.300L10.500 2.800l1-1 2.800 2.800c.2.200.3.400.3.700v6.500a2.300 2.300 0 0 1-4.600 0V9.500a.5.5 0 0 0-.5-.5H9v5h1v1H1v-1h1zM3.500 2.500v3.500h4V2.500z',
+  nightlife: 'M9.600 1.300A7 7 0 1 0 14.700 10.400 5.800 5.800 0 0 1 9.600 1.300z',
   number: 'M5 1h2l-.5 4h3l.5-4h2l-.5 4H15v2h-3.800l-.3 2H14v2h-3.300l-.5 4h-2l.5-4h-3l-.5 4h-2l.5-4H1V9h3l.3-2H2V5h2.500zm1.300 6L6 9h3l.3-2z',
 };
-const FIRST = { picked: 0, event: 1, road: 2, rain: 2, caltex: 2, club: 3, mall: 4, hotel: 4, landmark: 4, food: 5, bar: 5, condo: 7 };   // who gets room first
+const FIRST = { picked: 0, event: 1, road: 2, rain: 2, caltex: 2, club: 3, mall: 4, hotel: 4, landmark: 4, food: 5, bar: 5, nightlife: 5, condo: 7 };   // who gets room first
 const FACE = 'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif';
 export const EXPRESSWAYS = ['AYE', 'BKE', 'CTE', 'ECP', 'KJE', 'KPE', 'MCE', 'PIE', 'SLE', 'TPE'];
 export const smallest = zoom => zoom > 15.2 ? 3 : zoom > 14.3 ? 1 : zoom > 13.4 ? 0 : -1;   // which streets have a name from how far: 3 = the smallest too, -1 = only expressways
 const TIP = 6, PAD = 5;   // the point under a label, and the room around it for its shadow
-const RINGS = [[200, '200 m'], [500, '500 m'], [1000, '1 km'], [2000, '2 km'], [4000, '4 km']];
 
 // Whether a line runs through a box.
 export function through([x, y, u, v], b) {
@@ -57,7 +57,7 @@ export function rounded(path, x, y, w, h, r) {
 export class Labels {
   items = []; shown = new Map(); chips = []; sizes = new Map(); sprites = new Map(); paths = {}; me = null; numbers = true; driving = true; outside = new Set();
   cover = { left: 0, right: 0, bottom: 0 }; buttons = [];   // what lies over the map. Names stay clear of it
-  streets = null; rest = null; areas = []; rings = false; marks = new Map(); lines = []; dots = [];   // where each street's name fits: in our town, from town/streets.json, and outside it. And the names of areas like Orchard or Bugis
+  streets = null; rest = null; areas = []; lines = []; dots = [];   // where each street's name fits: in our town, from town/streets.json, and outside it. And the names of areas like Orchard or Bugis
   wants = new Map(); left = new Map(); still = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(box, map, town) {
     this.map = map; this.town = town;
@@ -66,7 +66,7 @@ export class Labels {
     for (const [k, d] of Object.entries(ICONS)) this.paths[k] = new Path2D(d);
     map.on('render', () => { this.drawn = performance.now(); this.draw(); });
   }
-  colors(ink) { this.ink = ink; this.rings = ink('--rings') === '1'; this.tidy(Infinity); this.later = 0; }
+  colors(ink) { this.ink = ink; this.tidy(Infinity); this.later = 0; }
   set(items) { this.items = items; this.later = 0; this.map.triggerRepaint(); }
   // Four numbers for each spot: across, down, which way the road runs with how far it's straight, and the name with how important the street is. See tools/streets.py.
   know({ names, starts, spots }) {
@@ -182,7 +182,7 @@ export class Labels {
     list.sort((a, b) => a.order - b.order);
     const room = near ? w * h / 9500 : w * h / 13000; const done = []; let names = 0, icons = 0;
     this.pins(this.shown, w, h);   // the lines on the map now
-    const roads = this.streets ? this.along(w, h, taken, hits, next, on, again, passed, t) : null; let early = () => { this.distances(w, h, taken, hits, next, on, again); if (roads) { this.around(w, h, taken, hits, next, on, again); roads(true); } };
+    const roads = this.streets ? this.along(w, h, taken, hits, next, on, again, passed, t) : null; let early = () => { if (roads) { this.around(w, h, taken, hits, next, on, again); roads(true); } };
     for (const { it, x, y, deep, order } of list) {
       if (early && order >= 30) { early(); early = null; }   // events and trouble on the road come first, then areas and main roads
       if (it.kind === 'event' && !it.picked && this.outside.has(it.place)) continue;   // an arrow at the edge is for those
@@ -228,7 +228,7 @@ export class Labels {
     this.shown = next; this.wants = wants;
     if (wants.size && !this.soon) this.soon = setTimeout(() => { this.soon = 0; this.draw(); }, 260);   // also when nothing moves
   }
-  // The lines from places to their names, and the yellow dots of events whose name stands aside. Block numbers, street names and distances keep clear of them.
+  // The lines from places to their names, and the yellow dots of events whose name stands aside. Block numbers and street names keep clear of them.
   pins(names, w, h) {
     this.lines = []; this.dots = [];
     for (const { it, pin, aside, going } of names.values()) if (pin && !going) {
@@ -255,35 +255,6 @@ export class Labels {
       taken.push(b);
       if (was || again(id)) next.set(id, { it, fade: this.shown.get(id)?.fade ?? 0 });
     }
-  }
-  // In a design with distance rings, each one tells once how far it is: ahead of you, a bit to the side, where there's room for it. It stays at that spot of its ring as long as you can read it there.
-  distances(w, h, taken, hits, next, on, again) {
-    const { me, town, marks } = this, { left, right, bottom } = this.cover;
-    if (!this.rings || !me) return;
-    const ahead = Math.round(this.map.getBearing() / 10) * 10;
-    for (const [metres, text] of RINGS) for (const way of [marks.get(metres), ...[-30, 30, -50, 50, -10, 10, -70, 70, -90, 90].map(side => ahead + side)]) {
-      if (way == null) continue;
-      const id = `${text} ${way}`, was = on(id), { wide } = this.long({ text, rank: 2 }), ring = [Math.sin(way * Math.PI / 180) * metres * 4, -Math.cos(way * Math.PI / 180) * metres * 4], x = me.x + ring[0], y = me.y + ring[1];
-      const [px, py, deep] = town.project(x, y, 0, w, h), b = { x: px - wide / 2 - 2, y: py - 8, w: wide + 4, h: 16 }, rim = was ? 0 : 6;
-      if (deep < 0 || b.x < left + rim || b.y < rim || b.x + b.w > w - right - rim || b.y + b.h > h - bottom - rim || hits(b, was ? -3 : 5) || this.lines.some(l => through(l, b))) continue;
-      taken.push(b); marks.set(metres, way);
-      if (was || again(id)) next.set(id, { it: { id, kind: 'street', text, rank: 2, x, y, ring, high: 0, way: null }, fade: this.shown.get(id)?.fade ?? 0 });
-      break;
-    }
-  }
-  // The rings go over the buildings, like on a radar screen, and move with you.
-  circles(w, h) {
-    const { c, me, town } = this;
-    for (const { it } of this.shown.values()) if (it.ring) { it.x = me.x + it.ring[0]; it.y = me.y + it.ring[1]; }
-    c.globalAlpha = 0.7; c.strokeStyle = this.ink('--name'); c.lineWidth = 1.7; c.beginPath();
-    for (const [metres] of RINGS) for (let i = 0, pen = false; i <= 120; i++) {
-      const a = i * Math.PI / 60, [x, y, deep] = town.project(me.x + Math.sin(a) * metres * 4, me.y - Math.cos(a) * metres * 4, 0, w, h), seen = deep > town.focus * 0.1;   // not what's behind the camera
-      if (seen) pen ? c.lineTo(x, y) : c.moveTo(x, y);
-      pen = seen;
-    }
-    c.stroke(); c.globalCompositeOperation = 'destination-out';   // a gap for each distance, so the ring doesn't run through it
-    for (const { it, fade } of this.shown.values()) if (it.ring) { const [x, y] = this.seat(it, w, h), { wide } = this.long(it); c.globalAlpha = fade; c.fillRect(x - wide / 2 - 1, y - 8, wide + 2, 16); }
-    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
   }
   // Street names lie along their road, on a straight piece where you can read all of the name: no building in front, no other name over it, not across the edge.
   // They come in two turns: the main roads before the places, the small streets with what's left. So this gives back a function that takes a turn.
@@ -391,7 +362,6 @@ export class Labels {
     if (t >= (this.later ?? 0)) { this.place(w, h, t); this.later = t + 240; }
     const step = Math.min(1, (t - (this.last ?? 0)) / 160); this.last = t;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-    if (this.rings && this.me) this.circles(w, h);
     let busy = false;
     const all = [...this.shown.values()].map(s => { const [x, y, deep] = this.seat(s.it, w, h); return { s, x, y, deep }; }).sort((a, b) => b.deep - a.deep);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';

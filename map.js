@@ -1,9 +1,9 @@
 // The map: ground and roads (MapLibre with free OpenFreeMap tiles), the 3D town (town3d.js), the names (labels.js)
 // and the camera, which follows you like a car's navigation: tilted, looking the way you drive.
-import { Town, hex } from './town3d.js?v=b613e0b3';
-import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=b613e0b3';
-import { cutOut } from './edge.js?v=b613e0b3';
-import { KINDS, keepTrying } from './screen-logic.js?v=b613e0b3';
+import { Town, hex } from './town3d.js?v=e2f043a7';
+import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=e2f043a7';
+import { cutOut } from './edge.js?v=e2f043a7';
+import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=e2f043a7';
 
 const HOLD = 30000;                     // after a touch, the map waits this long before it follows you again
 const START = { lng: 103.8545, lat: 1.2895 };   // Marina Bay, until the phone knows where you are
@@ -178,23 +178,25 @@ export async function setupMap(box, places = [], hooks = {}) {
   let lost = false, gone = 0;
   map.on('webglcontextlost', () => { lost = true; clearTimeout(gone); gone = setTimeout(() => hooks.gone?.(true), 10000); });
   map.on('webglcontextrestored', () => map.once('style.load', () => { lost = false; clearTimeout(gone); hooks.gone?.(false); pictures(map, c); steady(); if (town && !map.getLayer('town')) map.addLayer(town, 'elsewhere'); spare(helping); themed = ''; show(); start(); }));
-  let now = { events: [], roads: [], closed: [], rain: [], off: new Set(), night: false }, picked = null, themed = '';
+  let now = { events: [], roads: [], closed: [], rain: [], off: new Set(), night: false, at: Date.now() }, picked = null, themed = '';
   const city = { map, setPlaces, town: null, labels: null };   // the last two come with the town
 
   /* Colours */
   function theme() {
     c = css();
-    const key = ['--land', '--building', '--club', '--event', '--pill', '--road', '--rain', '--bar', '--glass'].map(c).join() + now.night + [...now.off].join();
+    const doors = info?.doors ?? [], minute = weekMinute(now.at), open = doors.map(([, times]) => isOpen({ open: times }, minute));   // a building only has its colour while a place in it is open
+    const key = ['--land', '--building', '--club', '--event', '--pill', '--road', '--rain', '--bar', '--glass'].map(c).join() + now.night + [...now.off].join() + open.map(Number).join('');
     if (key === themed) return;
     themed = key;
-    const [r, g, b] = hex(c('--land')), dark = 0.3 * r + 0.6 * g + 0.1 * b < 0.35;   // a design may be dark all day
+    const [r, g, b] = hex(c('--land')), dark = 0.3 * r + 0.6 * g + 0.1 * b < 0.35;
     for (const l of layers(c)) if (map.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint)) if (/color/.test(k)) map.setPaintProperty(l.id, k, v);
     pictures(map, c);
-    town?.setColors(c, dark, [[0, 0, 0, 0], ...KINDS.map(k => [...hex(c(`--${k}`)).slice(0, 3), now.off.has(k) ? 0 : k === 'condo' ? 0.5 : k === 'landmark' ? 0.36 : 0.88])]);
+    const plain = [0, 0, 0, 0], kinds = [plain, ...KINDS.map(k => [...hex(c(`--${k}`)).slice(0, 3), now.off.has(k) ? 0 : k === 'condo' ? 0.5 : k === 'landmark' ? 0.36 : 0.88])];
+    town?.setColors(c, dark, [...kinds, ...doors.map(([k], i) => open[i] ? kinds[k] : plain)]);
     labels?.colors(c);
   }
 
-  /* What's on the map. Events: only the ones going on right now, app.js picks them. */
+  /* What's on the map: only what's going on or open right now. app.js picks the events. */
   function show(next = {}) {
     now = { ...now, ...next };
     if (lost) return;
@@ -219,7 +221,7 @@ export async function setupMap(box, places = [], hooks = {}) {
     if (!off.has('road')) for (const [i, r] of roads.entries()) { const [x, y] = town.steps(r.lng, r.lat); items.push({ id: `r${r.id ?? i}`, kind: 'road', text: r.name, rank: 0, x, y, high: 0, lng: r.lng, lat: r.lat }); }
     // A place where something is on keeps its own name too, unless the yellow label already says it, like Zouk at Zouk.
     const said = (e, p) => Math.hypot(e.x - p.x, e.y - p.y) < 800 && [e.text, e.event.name].some(t => t.toLowerCase().includes(p.name.toLowerCase())), yellow = items.filter(i => i.kind === 'event');
-    for (const p of spots) if (!off.has(p.kind) && !yellow.some(e => said(e, p))) items.push({ ...p, no: off.has('number') ? null : p.no });
+    for (const p of spots) if (!off.has(p.kind) && openNow(p, now.at) && !yellow.some(e => said(e, p))) items.push({ ...p, no: off.has('number') ? null : p.no });
     if (picked) {
       // The place you tapped may already have a label (an event sits on its venue's roof), then that one is highlighted.
       const [x, y] = town.steps(picked.lng, picked.lat), called = i => [i.text, i.event?.name].includes(picked.name), near = i => Math.hypot(i.x - x, i.y - y);

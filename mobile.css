@@ -27,7 +27,6 @@ header,#grip{touch-action:none;-webkit-user-select:none;user-select:none}   /* h
 .away #sheet{transform:translateY(calc(100% - var(--strip) - var(--safe)))}
 .away #grip{left:0;place-content:center;width:100%;height:calc(var(--strip) + var(--safe));margin:0;padding:0 0 var(--safe)}
 .away #grip svg{transform:scaleY(-1)}
-[data-look=daylight]:not(.away) #sheet:not(.told)>#grip{color:#9fb0bc}   /* it's on the dark band there */
 .away:not(.held) :is(#home,#filter){visibility:hidden;opacity:0;transition:opacity .3s .1s,visibility 0s .4s}
 .away #map{--over:var(--strip);--more:var(--safe)}
 
@@ -115,7 +114,6 @@ html{touch-action:manipulation}
   .away #map{--over:env(safe-area-inset-bottom);--more:0px;--over-right:var(--strip);--more-right:var(--safe)}
   .away #notes#notes{transform:translateX(-100%)}
   .typing #sheet{left:auto;width:var(--side)}
-  #looks button{font-size:clamp(.6875rem,1.5vw,.8125rem)}   /* the panel is narrower than the phone is upright */
 }
 @media(max-height:600px) and (orientation:portrait){#welcome{gap:8px;padding-block:14px calc(8px + env(safe-area-inset-bottom))}}   /* an iPhone SE in Safari: the small print fits too */
 @media(max-width:389px){html.big{--size-name:1.25rem;--size-when:1.1875rem}}   /* so the longest time, "About 10:30 pm to about 3:30 am", stays on one line */

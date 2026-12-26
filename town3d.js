@@ -36,11 +36,11 @@ float sunk(Solid s, uint id) { return min(low((uMatrix * vec4(vec2(s.look.zw), 0
 const EDGE = `layout(location=0) in vec2 aCorner; layout(location=1) in uvec4 aFrom; layout(location=2) in uvec4 aTo;
 bool wall(Solid s) { return shown(s) && aFrom.z == aTo.z && ((aFrom.w | aTo.w) & 32768u) == 0u && (aFrom.w & 16384u) == 0u; }`;
 const PAINT = `
-uniform vec4 uKind[9]; uniform vec4 uEvent; uniform float uLit[24]; uniform vec3 uPlain;
+uniform sampler2D uKinds; uniform vec4 uEvent; uniform float uLit[24]; uniform vec3 uPlain;
 vec4 paint(uvec4 look, vec2 mid) {   // colour, and how strongly it is a type
   float lit = uLit[look.y & 255u];
   if (lit > 0.) return vec4(mix(uPlain, uEvent.rgb, lit), 1.);
-  vec4 a = uKind[look.x & 255u], b = uKind[look.x >> 8];
+  vec4 a = texelFetch(uKinds, ivec2(look.x & 255u, 0), 0), b = texelFetch(uKinds, ivec2(look.x >> 8, 0), 0);
   if (a.a == 0.) a = b;
   float own = fract(sin(dot(mid, vec2(.0127, .0311))) * 437.58);   // neighbours differ a little
   return vec4(mix(uPlain * (.93 + .07 * own), a.rgb * (.975 + .05 * own), a.a), a.a);
@@ -392,6 +392,7 @@ export class Town {
     };
     this.solids = picture(256, rows, gl.RGBA16UI, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, solids, gl.NEAREST);
     this.low = picture(256, this.duck.length / 256, gl.R8, gl.RED, gl.UNSIGNED_BYTE, this.duck, gl.NEAREST);
+    this.kinds = picture(256, 1, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.NEAREST); this.dyed = false;   // see setColors
     // How tall the town is, on squares of 5 metres: drawn once from straight above, the tallest building wins.
     const w = this.across = info.cols * info.cell / 20, h = info.rows * info.cell / 20;
     this.townSize = [w * 20, h * 20]; this.frame = gl.createFramebuffer(); this.size = [0, 0]; this.picture = picture(1, 1, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR);
@@ -499,10 +500,11 @@ export class Town {
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const name = gl.getActiveUniform(p, i).name; u[name.replace('[0]', '')] = gl.getUniformLocation(p, name); }
     return { p, u };
   }
-  // Colours come from the page's CSS, so a design only has to change its variables.
+  // Colours come from the page's CSS, by day and at night. `kinds`: one colour for each kind of place, and one for each entry in town.json's `doors`: a kind with its opening hours. Without alpha it's a plain building.
   setColors(ink, night, kinds) {
     const c = name => hex(ink(name));
-    this.look = { night, plain: c('--building'), kinds, event: c('--event'), glass: c('--glass'), lamp: c('--lamp'), edge: c('--roofline'), leaf: [c('--tree'), c('--tree2')], dark: c('--shadow'), haze: c('--haze'), rain: c('--rain-streak'), sky: c(ink('--sky') ? '--sky' : '--water') };
+    this.dyes = Uint8Array.from({ length: 1024 }, (_, i) => Math.round((kinds[i >> 2]?.[i & 3] ?? 0) * 255)); this.dyed = false;
+    this.look = { night, plain: c('--building'), event: c('--event'), glass: c('--glass'), lamp: c('--lamp'), edge: c('--roofline'), leaf: [c('--tree'), c('--tree2')], dark: c('--shadow'), haze: c('--haze'), rain: c('--rain-streak'), sky: c(ink('--sky') ? '--sky' : '--water') };
     this.map?.triggerRepaint();
   }
   // Fills each rainy zone with streaks, more of them the harder it rains.
@@ -577,11 +579,11 @@ export class Town {
     gl.useProgram(p);
     set('uMatrix', 'uniformMatrix4fv', false, this.short);
     set('uTall', 'uniform1f', this.tall); set('uSink', 'uniform1f', this.sink); set('uFocus', 'uniform1f', focus); set('uLowest', 'uniform1f', this.lowest);
-    set('uPlain', 'uniform3fv', look.plain.slice(0, 3)); set('uKind', 'uniform4fv', look.kinds.flat()); set('uEvent', 'uniform4fv', look.event); set('uLit', 'uniform1fv', this.lit);
+    set('uPlain', 'uniform3fv', look.plain.slice(0, 3)); set('uEvent', 'uniform4fv', look.event); set('uLit', 'uniform1fv', this.lit);
     set('uSun', 'uniform3f', -0.52, -0.42, 0.74); set('uLight', 'uniform2f', ...(look.night ? [0.52, 0.42] : [0.64, 0.42]));
     set('uHaze', 'uniform4fv', look.haze); set('uFar', 'uniform4f', this.reach * NEAR, this.reach * FAR, this.reach * END, 0); set('uSky', 'uniform3fv', look.sky.slice(0, 3));
     set('uGrow', 'uniform2f', this.grow, this.reach * LAST_TREE);
-    set('uSolids', 'uniform1i', 0); set('uTown', 'uniform1i', 1); set('uWood', 'uniform1i', 2); set('uDuck', 'uniform1i', 3); set('uTownSize', 'uniform2f', ...this.townSize); set('uShut', 'uniform1f', look.night ? 0.42 : 0.3);
+    set('uSolids', 'uniform1i', 0); set('uTown', 'uniform1i', 1); set('uWood', 'uniform1i', 2); set('uDuck', 'uniform1i', 3); set('uKinds', 'uniform1i', 4); set('uTownSize', 'uniform2f', ...this.townSize); set('uShut', 'uniform1f', look.night ? 0.42 : 0.3);
     for (const [k, [f, ...v]] of Object.entries(extra ?? {})) set(k, f, ...v);
   }
   walls(runs) {
@@ -643,6 +645,8 @@ export class Town {
   }
   tables() {
     const { gl } = this;
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.kinds);
+    if (!this.dyed) { this.dyed = true; gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.dyes); }
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.low); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.wood); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.hood); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.solids);
   }
   // Runs before the frame: shadows go into a picture first, so where two overlap it doesn't get darker twice.

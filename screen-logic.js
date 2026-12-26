@@ -1,7 +1,7 @@
 // Pure helpers for the screen around the map. No page, no GPS. Tested in screen-logic.test.mjs.
-import { km, fmt } from './logic.js?v=b613e0b3';
+import { km, fmt } from './logic.js?v=e2f043a7';
 
-export const KINDS = ['club', 'bar', 'food', 'mall', 'hotel', 'condo', 'landmark', 'caltex'];   // the kinds of place in town/places.json
+export const KINDS = ['club', 'bar', 'food', 'mall', 'hotel', 'condo', 'landmark', 'caltex', 'nightlife'];   // the kinds of place in town/places.json. The town counts them in this order too
 export const TYPES = ['event', ...KINDS, 'road', 'rain', 'number'];                    // everything the filter can switch on or off
 
 // Keeps "11 pm", "4 min", "25 Dec" and "48–52" on one line, and never breaks a word at its hyphen.
@@ -16,14 +16,37 @@ export function cleanPlaces(raw) {
   return (Array.isArray(raw) ? raw : [])
     .filter(p => p && KINDS.includes(p.kind) && words(p.name) && Array.isArray(p.at) && p.at.every(Number.isFinite) && Math.abs(p.at[0] - 103.85) < 0.3 && Math.abs(p.at[1] - 1.3) < 0.2)
     .map(p => ({ ...p, name: words(p.name), no: words(String(p.no ?? '')), street: words(p.street), type: words(p.type), closed: words(p.closed), short: words(p.short),   // short: what the map says, "Caltex" for "Caltex Whitley"
-      rank: [0, 1, 2, 3].includes(p.rank) ? p.rank : 3, high: p.high > 0 ? Math.min(p.high, 400) : 0 }));
+      in: words(p.in), open: spans(p.open), rank: [0, 1, 2, 3].includes(p.rank) ? p.rank : 3, high: p.high > 0 ? Math.min(p.high, 400) : 0 }));
+}
+
+/* ---------- open or closed ---------- */
+
+// `open` says when a place is open, as minutes of the week: [from, to, from, to, …], counted from Monday 00:00. The last one may end on Monday morning. Without it, it's always open.
+// The build tool makes these from tools/places/hours.json. `about` means the hours are an estimate.
+const WEEK = 7 * 1440;
+const spans = o => Array.isArray(o) && o.length > 1 && o.length % 2 === 0 && o.every((m, i) => Number.isFinite(m) && m >= 0 && m <= 2 * WEEK && (!i || m > o[i - 1])) ? o : undefined;
+export const weekMinute = t => (Math.floor(+t / 60000) + 480 + 3 * 1440) % WEEK;   // in Singapore. 1 January 1970, where a computer starts counting, was a Thursday
+const until = (open, m) => { for (let i = 0; i < open.length; i += 2) for (const at of [m, m + WEEK]) if (at >= open[i] && at < open[i + 1]) return open[i + 1] - at; return 0; };   // how many minutes it stays open
+export const isOpen = (p, m) => !p.open || until(p.open, m) > 0;
+// A closing notice, like "until 2 Jan 2027", counts until its date has passed.
+const shut = (p, t) => { const last = /^until (\d{1,2} \w{3,9} \d{4})$/i.exec(p.closed ?? ''); return !!p.closed && !(last && +new Date(`${last[1]} 23:59 GMT+0800`) < +t); };
+export const openNow = (p, t) => isOpen(p, weekMinute(t)) && !shut(p, t);
+// "Until 2 am", "Opens 6 pm", "Opens Tue 6 pm". Nothing for what's always open.
+export function hoursText(p, t) {
+  if (!p.open) return '';
+  const m = weekMinute(t), left = until(p.open, m), about = p.about ? 'about ' : '', clock = add => fmt(new Date(Math.floor(+t / 60000 + add) * 60000));
+  if (left) return `Until ${about}${clock(left)}`;
+  const wait = Math.min(...p.open.filter((_, i) => i % 2 === 0).map(from => (from - m + 2 * WEEK) % WEEK)), days = Math.floor((m % 1440 + wait) / 1440);
+  const day = days === 0 ? '' : days === 1 ? 'tomorrow ' : `${new Date(+t + wait * 60000).toLocaleDateString('en-SG', { weekday: 'short', timeZone: 'Asia/Singapore' })} `;
+  return `Opens ${day}${about}${clock(wait)}`;
 }
 
 // "Luma 41" stands at number 41: its name says so already, so the number isn't added again.
 export const saysNumber = (name, no) => [...name.split(' '), ...name.split(/\D+/)].includes(no);
 
-// The types someone switched off last time. Anything else, new types too, is simply on.
-export const cleanOff = raw => new Set((Array.isArray(raw) ? raw : []).filter(k => TYPES.includes(k)));
+// The types someone switched off last time. Anything else is on. Nightlife starts switched off: it's there for who looks for it, but it isn't highlighted.
+// `before` is what the app remembered until 26 December 2026, when Nightlife didn't exist yet.
+export const cleanOff = (raw, before) => new Set((Array.isArray(raw) ? raw : [...(Array.isArray(before) ? before : []), 'nightlife']).filter(k => TYPES.includes(k)));
 
 // Nearest first, or A to Z while we don't know where you are.
 export const sorted = (list, me) => me
@@ -32,13 +55,12 @@ export const sorted = (list, me) => me
 
 export const farText = d => d < 0.975 ? `${Math.max(1, Math.round(d * 20)) * 50} m` : d < 9.95 ? `${d.toFixed(1)} km` : `${Math.round(d)} km`;
 
-// The small line under a place: "252 North Bridge Road". A closing notice disappears once its date has passed.
+// The small line under a place: "252 North Bridge Road", or "Raffles Hotel, 1 Beach Road" for a bar in a hotel. A closing notice disappears once its date has passed.
 const SORT = { hawker: 'hawker centre', street: 'bar street' };
 export function placeText(p, now) {
-  const until = /^until (\d{1,2} \w{3,9} \d{4})$/i.exec(p.closed ?? ''), over = until && +new Date(`${until[1]} 23:59 GMT+0800`) < +now;
   const address = p.no ? p.street ? `${p.no} ${p.street}` : `Block ${p.no}` : p.street !== p.name && p.street;
-  const where = [address, SORT[p.type], p.late && 'open late'].filter(Boolean).join(', ');
-  return { where: where && where[0].toUpperCase() + where.slice(1), closed: p.closed && !over ? `Closed ${p.closed}` : '' };
+  const where = [p.in, address, SORT[p.type]].filter(Boolean).join(', '), closed = shut(p, now);
+  return { where: where && where[0].toUpperCase() + where.slice(1), closed: closed ? `Closed ${p.closed}` : '', hours: closed ? '' : hoursText(p, now), open: openNow(p, now) };
 }
 
 // Rain from weather.js. `at` becomes a plain time, and zones the map couldn't draw are dropped.

@@ -1,10 +1,10 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=b613e0b3';
-import * as N from './screen-logic.js?v=b613e0b3';
-import * as C from './closures.js?v=b613e0b3';
-import { ICONS } from './labels.js?v=b613e0b3';   // the same icons as on the map
-import { slider } from './slide.js?v=b613e0b3';
+import * as Z from './logic.js?v=e2f043a7';
+import * as N from './screen-logic.js?v=e2f043a7';
+import * as C from './closures.js?v=e2f043a7';
+import { ICONS } from './labels.js?v=e2f043a7';   // the same icons as on the map
+import { slider } from './slide.js?v=e2f043a7';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -29,20 +29,6 @@ function icon(d, box = 16) {
 const saved = (key, where = 'localStorage') => { try { return JSON.parse(window[where].getItem(key)); } catch { return null; } };
 const save = (key, value, where = 'localStorage') => { try { window[where].setItem(key, JSON.stringify(value)); } catch { /* not remembered */ } };
 page.classList.toggle('big', saved('zone-big') === true);   // bigger letters (sizes in mobile.css). Set before the first list is drawn, so nothing jumps
-// The design (themes/). You pick it on the first screen or in the filter, and it's remembered. A link with ?look=cockpit does the same, see designs.html.
-const LOOKS = ['standard', 'cockpit', 'radar', 'neon', 'daylight'], DARK = ['cockpit', 'radar', 'neon'];   // these three are dark all day
-const asked = new URLSearchParams(location.search).get('look');
-if (LOOKS.includes(asked)) save('zone-look', asked);
-let look = [asked, saved('zone-look')].find(x => LOOKS.includes(x)) ?? 'standard';
-function wear() {
-  page.dataset.look = look;
-  for (const b of $('looks').querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === look);
-}
-for (const b of $('looks').querySelectorAll('button')) b.onclick = () => {
-  look = b.value; save('zone-look', look); wear(); draw();   // the map takes its colours from the design too
-  const url = new URL(location); if (url.searchParams.has('look')) { url.searchParams.delete('look'); history.replaceState(null, '', url); }
-};
-wear();
 // One line above the list, only when something isn't working. Silence means it is.
 let news = ['', false];
 const status = (text, bad = false) => { news = [text, bad]; drawStatus(); };
@@ -123,7 +109,7 @@ const loadPlaces = async () => {
   places = N.cleanPlaces(await r.json()); city?.setPlaces(places); draw();
 };
 async function openMap() {
-  const file = import('./map.js?v=b613e0b3'); file.catch(() => {});
+  const file = import('./map.js?v=e2f043a7'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
   try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks); } catch { /* same as no map */ }
@@ -160,7 +146,6 @@ const star = kind => { const m = el('span', '', `mark ${kind}`); m.append(icon(I
 function minutes(place) {
   if (!me) return null;
   const min = Z.driveMin(me, place), far = el('span', '', 'far');
-  far.style.setProperty('--near', Math.max(0, 1 - min / 30).toFixed(2));   // 1 is here, 0 is half an hour or more. The designs draw a dial with it.
   far.append(el('b', min), ' min'); return far;
 }
 const distance = km => km === undefined ? null : el('span', N.farText(km), 'dist');
@@ -211,14 +196,14 @@ function drawWeek(day) {
 }
 function draw() {
   if (held()) return;
-  const t = now(), day = Z.sgDate(t), night = DARK.includes(look) || Z.isNight(t), list = Z.highlights(data.events, t), shut = closures(), date = [document.createTextNode(N.tidy(dayName(day)))];
+  const t = now(), day = Z.sgDate(t), night = Z.isNight(t), list = Z.highlights(data.events, t), shut = closures(), date = [document.createTextNode(N.tidy(dayName(day)))];
   drawnAt = me;
   page.classList.toggle('night', night);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(page).getPropertyValue('--sheet').trim();
   if (data.holidays[day]) date.push(' ', el('span', data.holidays[day]));
   fill($('date'), date);
-  drawRain(); drawToday(list, t); drawRoads(); drawWeek(day); drawFilter(list);
-  city?.show({ off, night, rain: rain().zones ?? [], closed: shut.flatMap(n => n.lines),
+  drawRain(); drawToday(list, t); drawRoads(); drawWeek(day); drawFilter(list, t);
+  city?.show({ off, night, at: +t, rain: rain().zones ?? [], closed: shut.flatMap(n => n.lines),
     roads: [...shut.filter(n => n.lines.length).map(n => ({ id: n.id, lat: n.lat, lng: n.lng, name: N.closedName(n) })), ...(freshRoads() ?? []).map(r => ({ id: r.id, lat: r.lat, lng: r.lng, name: ROAD[r.type] }))],
     // Only what's going on right now is on the map. The rest is in the list.
     events: list.filter(o => Z.ongoing(o, t)).map(o => { const p = data.places[o.place]; return { id: o.id, place: o.place, name: o.name, short: o.short, lat: p.lat, lng: p.lng, radius: p.radius, min: me ? Z.driveMin(me, p) : null }; }) });
@@ -227,10 +212,10 @@ function draw() {
 /* ---------- the filter: one row per type, like the legend in a game ---------- */
 
 const TYPES = {   // top to bottom: [name, what its search box says]
-  event: ['Events', 'Find an event'], club: ['Clubs', 'Find a club'], bar: ['Bars', 'Find a bar'], food: ['Food', 'Find a food place'], mall: ['Malls', 'Find a mall'], hotel: ['Hotels', 'Find a hotel'],
+  event: ['Events', 'Find an event'], club: ['Clubs', 'Find a club'], nightlife: ['Nightlife', 'Find a nightlife spot'], bar: ['Bars', 'Find a bar'], food: ['Food', 'Find a food place'], mall: ['Malls', 'Find a mall'], hotel: ['Hotels', 'Find a hotel'],
   condo: ['Condos', 'Find a condo'], landmark: ['Landmarks', 'Find a landmark'], caltex: ['Caltex', 'Find a Caltex'], road: ['Road trouble', 'Find a road'], rain: ['Rain', 'Find a zone'], number: ['Block numbers', ''],
 };
-const off = N.cleanOff(saved('zone-hide')), legend = new Map();
+const off = N.cleanOff(saved('zone-off'), saved('zone-hide')), legend = new Map();
 let fly = saved('zone-fly') !== false, open = null, order = [], filtering = false;   // open: the type whose list you're looking at   filtering: the filter covers the list (phone)
 for (const [k, [name]] of Object.entries(TYPES)) {
   const li = el('li', '', `type is-${k}`), b = el(k === 'number' ? 'span' : 'button', '', 'kind'), disc = el('span', '', 'disc'), many = el('span', '', 'many'), flip = el('button', '', 'switch');
@@ -240,19 +225,21 @@ for (const [k, [name]] of Object.entries(TYPES)) {
   flip.type = 'button'; flip.append(el('i')); flip.setAttribute('aria-label', `${name} on the map`); flip.onclick = () => change(() => { off.has(k) ? off.delete(k) : off.add(k); });
   li.append(b, flip); $('legend').append(li); legend.set(k, { li, b, many, flip });
 }
-function change(what) { what(); save('zone-hide', [...off]); draw(); }
+function change(what) { what(); save('zone-off', [...off]); draw(); }
 $('all').onclick = () => change(() => off.clear());
 $('none').onclick = () => change(() => N.TYPES.forEach(k => off.add(k)));
 $('fly').onclick = () => { fly = !fly; save('zone-fly', fly); draw(); };
 $('big').onclick = () => { save('zone-big', page.classList.toggle('big')); draw(); setTimeout(() => $('big').scrollIntoView({ block: 'nearest' }), 100); };   // an alert below the list gets bigger too
 
-function drawFilter(list) {
+function drawFilter(list, t) {
   if ($('filter').hidden) return;
   const live = (all, unknown) => all ? all.length || 'none now' : unknown, shut = closures(), trouble = freshRoads();
   const many = { event: new Set(list.map(o => o.id)).size, road: live(trouble || shut.length ? [...shut, ...(trouble ?? [])] : null, 'no live data'), rain: live(rain().zones, 'no rain data'), number: '' };
   for (const [k, r] of legend) {
     r.li.classList.toggle('hid', off.has(k)); r.flip.setAttribute('aria-pressed', !off.has(k));
-    r.many.textContent = many[k] ?? places.filter(p => p.kind === k).length;
+    if (k in many) { r.many.textContent = many[k]; continue; }
+    const mine = places.filter(p => p.kind === k), open = mine.filter(p => N.openNow(p, t)).length;
+    r.many.textContent = mine.some(p => p.open) ? `${open} open` : mine.length;
   }
   $('fly').setAttribute('aria-pressed', fly); $('big').setAttribute('aria-pressed', page.classList.contains('big'));
   if (open) drawType();
@@ -264,8 +251,8 @@ function entries(kind) {
   if (kind === 'road') return [...closures().map(n => ({ ...n, key: `closed|${n.id}`, rest: [...n.now, ...(n.next?.roads ?? [])].join(' '), make: km => closureRow(n, distance(km)) })), ...(freshRoads() ?? []).map(r => ({ ...r, key: `road|${r.id}`, name: ROAD[r.type], rest: r.text, make: km => roadRow({ ...r, km }) }))];
   if (kind === 'rain') return (rain().zones ?? []).map(z => ({ ...z, key: `rain|${z.id}`, make: km => row({ key: `rain|${z.id}`, mark: 'rain', name: z.name, info: [[RAIN[z.level]]], end: distance(km), spot: rainSpot(z) }) }));
   return places.filter(p => p.kind === kind).map((p, i) => {
-    const { where, closed } = N.placeText(p, t), spot = { lat: p.at[1], lng: p.at[0], name: p.short ?? p.name, kind }, key = `${kind}|${i}`;
-    return { ...spot, name: p.name, key, rest: where, make: km => row({ key, name: p.name, end: distance(km), spot, info: [[where], [closed, 'shut']] }) };
+    const { where, closed, hours, open } = N.placeText(p, t), spot = { lat: p.at[1], lng: p.at[0], name: p.short ?? p.name, kind }, key = `${kind}|${i}`;
+    return { ...spot, name: p.name, key, rest: where, open, timed: !!p.open, make: km => row({ key, name: p.name, end: distance(km), spot, info: [[where], [closed, 'shut'], [hours, open ? 'when' : 'when not']] }) };
   });
 }
 function openType(kind) {
@@ -283,11 +270,12 @@ function drawType() {
   const all = entries(open), typed = $('find').value.trim(), find = N.finder(typed);
   const by = new Map(all.map(p => [p.key, p]));
   // Sorted again only while you're at the top and not touching it, so it never moves while you're reading.
-  if (order.length !== all.length || order.some(k => !by.has(k)) || $('places').scrollTop < 8 && idle(10000)) order = N.sorted(all, me).map(p => p.key);
+  if (order.length !== all.length || order.some(k => !by.has(k)) || $('places').scrollTop < 8 && idle(10000)) order = N.sorted(all, me).sort((a, b) => (a.open === false) - (b.open === false)).map(p => p.key);   // what's open comes first
   const shown = order.map(k => by.get(k)).filter(p => p && find(p.name, p.rest));
   const none = { road: freshRoads() ? 'No road trouble reported right now.' : 'No live road data right now.', rain: rain().zones ? 'No rain in town right now.' : 'No rain data right now.' };
   $('find').hidden = all.length < 8;
-  $('count').textContent = typed ? `${shown.length} found` : all.length ? `${all.length}${open === 'event' ? ' today' : ''}, ${me ? 'nearest first' : 'A to Z'}` : '';
+  const many = all.some(p => p.timed) ? `${all.filter(p => p.open).length} of ${all.length} open` : `${all.length}${open === 'event' ? ' today' : ''}`;
+  $('count').textContent = typed ? `${shown.length} found` : all.length ? `${many}, ${me ? 'nearest first' : 'A to Z'}` : '';
   fill($('places'), shown.length ? shown.map(p => p.make(me ? Z.km(me, p) : undefined)) : [el('li', typed ? `Nothing here matches "${typed.slice(0, 40)}".` : none[open] ?? 'Nothing on this list right now.', 'empty')]);
 }
 function closeType() { const k = open; open = null; arrange(); draw(); legend.get(k).b.focus(); }
@@ -343,7 +331,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=b613e0b3').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=e2f043a7').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };
@@ -456,7 +444,7 @@ function showPick(it) {
   else if (it.kind === 'rain') { const z = rain().zones?.find(z => z.lat === it.lat && z.lng === it.lng); if (z) title = `${RAIN[z.level] ?? 'Rain'} in ${z.name}`; }
   else {   // looked up again, because the map leaves the number out when block numbers are off
     const p = N.placeText(places.find(p => (p.short ?? p.name) === it.text && p.at[0] === it.lng && p.at[1] === it.lat) ?? it, t);
-    lines.unshift(p.where, p.closed);
+    lines.unshift(p.where, p.closed, p.hours);
   }
   card(it.kind, title, lines);
 }
@@ -524,7 +512,7 @@ function start() {
   if (running) return;
   running = true;
   openSound();
-  $('types').querySelector('.scroll').append($('looks')); $('welcome').hidden = true; arrange(); $('date').focus({ preventScroll: true });
+  $('welcome').hidden = true; arrange(); $('date').focus({ preventScroll: true });
   followGPS(); remember(); keepAwake(); draw();
 }
 // Our own list, plus what the event finder (feed.json) and the club news (clubs.json) found, and the planned road closures. Only our own list has to be there.
@@ -533,7 +521,7 @@ async function loadEvents() {
   const [list, feed, clubs, shut] = await Promise.all([read('data.json'), ...['feed.json', 'clubs.json', 'closures.json'].map(f => read(f).catch(() => null))]);
   if (shut) closed = C.cleanClosures(shut);
   const base = Z.cleanData(list), withFeed = Z.mergeFeed(base, feed, new Date()), all = Z.mergeFeed(withFeed, clubs, new Date());
-  data = all; loaded = true;
+  data = { ...all, events: all.events.filter(Z.isEvent) }; loaded = true;
   const checked = [withFeed !== base && feed.checked, all !== withFeed && clubs.checked].filter(Boolean).map(x => new Date(x)).sort((a, b) => b - a);   // only of files that were really used
   $('found').hidden = !checked.length;
   if (checked.length) $('found').textContent = N.tidy(`Last looked for new events ${dayName(Z.sgDate(checked[0]))}, ${Z.fmt(checked[0])}.${withFeed !== base ? ' Some from Ticketmaster.' : ''}`);

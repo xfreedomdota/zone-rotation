@@ -1,7 +1,7 @@
 /* The screen around the map: one quiet sheet, so the live city above it is the only loud thing.
    Round things can be tapped, flat things are information. Yellow only ever means an event.
-   Every colour is a variable in the next two blocks, so a design only has to change those. Type colours are in map.css. */
-:root,[data-look=standard]{color-scheme:light;
+   Every colour is a variable in the next two blocks: by day and at night. Type colours are in map.css. */
+:root{color-scheme:light;
   --sheet:#fff;--ink:#12202b;--mute:#4c5b66;--line:#d9e0e4;--press:#edf1f4;--edge:#74838e;
   --go:#00623b;--on-go:#fff;--go-ink:#00623b;--warn:#9a3412;
   --event-edge:#7a4b00;--event-pale:#fff3d6;
@@ -69,6 +69,7 @@ li+li>.row:has(>.mark)::before{left:47px}
 .info .when{color:var(--ink);font-weight:600}
 .info .more{flex-basis:100%}
 .info .shut{color:var(--warn);font-weight:600}
+.info .not{color:var(--mute);font-weight:400}   /* closed now: "Opens 6 pm" */
 .far{order:2;flex:none;display:flex;align-items:baseline;gap:4px;font-size:var(--size-unit);color:var(--mute)}
 .far b{font:700 var(--size-min)/.8 var(--soft);font-variant-numeric:tabular-nums;color:var(--ink)}
 /* One event is two lines: what and how far, then where and until when. The end time always stands at the right edge,
@@ -84,7 +85,7 @@ li+li>.row:has(>.mark)::before{left:47px}
 .row:has(.far,.when,.road) .info>span{order:4;flex:1 1 4.5rem;min-width:0;font-size:var(--size-place)}
 .row:has(.far,.when) .info>.when{order:5;flex:0 1 auto;margin-left:auto;font-size:var(--size-when);text-align:right;text-wrap:balance}
 .row:has(.far,.when) .info>.more{order:6;flex:0 0 100%}
-.row:has(.road)>.dist{order:2;align-self:baseline;font-size:var(--size-when)}
+.row:has(.road,.when)>.dist{order:2;align-self:baseline;font-size:var(--size-when)}
 .dist{flex:none;align-self:center;font-weight:600;font-variant-numeric:tabular-nums}
 .small{padding:14px 16px 0;font-size:.875rem;color:var(--mute)}
 .small a{color:inherit}
@@ -95,8 +96,6 @@ li+li>.row:has(>.mark)::before{left:47px}
 .mark.on{background:var(--event);color:var(--on-event);box-shadow:inset 0 0 0 1.5px var(--event-edge)}
 .mark.later{background:var(--event-pale);color:var(--event-edge);border:1.5px dashed var(--event-edge)}
 .mark.road{color:var(--trouble)}
-.row{--type:var(--event)}
-.row:has(>.mark.road){--type:var(--trouble)}   /* what a look draws next to the minutes has the colour of the row: yellow is for events only */
 .mark.rain{color:var(--rain)}
 .mark:is(.road,.rain) svg{width:20px;height:20px}
 #rain .row{min-height:44px;font-size:.9375rem}
@@ -115,7 +114,7 @@ li+li>.row:has(>.mark)::before{left:47px}
 .many{font-size:.9375rem;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
 .disc{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--c);color:var(--on-type)}
 .disc svg{width:19px;height:19px;fill:currentColor;stroke:none}
-.is-event{--c:var(--event)}.is-club{--c:var(--club)}.is-bar{--c:var(--bar)}.is-food{--c:var(--food)}.is-mall{--c:var(--mall)}.is-hotel{--c:var(--hotel)}.is-condo{--c:var(--condo)}.is-landmark{--c:var(--landmark)}.is-caltex{--c:var(--caltex)}.is-road{--c:var(--trouble)}.is-rain{--c:var(--rain)}.is-number{--c:var(--mute)}
+.is-event{--c:var(--event)}.is-club{--c:var(--club)}.is-bar{--c:var(--bar)}.is-food{--c:var(--food)}.is-mall{--c:var(--mall)}.is-hotel{--c:var(--hotel)}.is-condo{--c:var(--condo)}.is-landmark{--c:var(--landmark)}.is-caltex{--c:var(--caltex)}.is-nightlife{--c:var(--nightlife)}.is-road{--c:var(--trouble)}.is-rain{--c:var(--rain)}.is-number{--c:var(--mute)}
 .is-event .disc{color:var(--on-event);box-shadow:inset 0 0 0 1.5px var(--event-edge)}
 .is-number .disc{color:var(--sheet)}
 .hid .disc{background:none;color:var(--mute);box-shadow:inset 0 0 0 1.5px var(--edge)}
@@ -127,16 +126,6 @@ li+li>.row:has(>.mark)::before{left:47px}
 .switch[aria-pressed=true] i::after{top:2px;left:22px;width:20px;height:20px;background:var(--on-go)}
 .switch:focus-visible{outline-offset:-3px;border-radius:14px}
 .kind:focus-visible{outline-offset:-2px;border-radius:10px}
-
-/* The designs to choose from: on the first screen, and later at the end of the filter */
-#looks{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-#looks .parts{position:absolute;width:0;height:0}
-#looks button{--pic-edge:var(--edge);--pic-ring:var(--go-ink);padding:0;border:0;background:none;font:500 clamp(.6875rem,3.4vw,.8125rem)/1.3 var(--face);text-align:center}
-#looks button svg{width:100%;height:auto;margin-bottom:5px;border-radius:9px;stroke:none;box-shadow:0 0 0 1px var(--pic-edge)}   /* edge and ring come from the button: inside, a picture has the colours of its own design */
-#looks [aria-pressed=true]{font-weight:700}
-#looks [aria-pressed=true] svg{outline:3px solid var(--pic-ring);outline-offset:2px}
-#looks button:focus-visible{outline-offset:5px;border-radius:9px}
-#types #looks{padding:20px 0 4px}
 
 /* Every place of one type */
 #back{width:44px;padding:0 3px 0 0}

@@ -27,6 +27,10 @@ export function driveMin(a, b) {
   return Math.max(1, Math.round(road / (20 + 25 * share) * 60));
 }
 
+// Only nights at these clubs are events. The other clubs are places under Nightlife (tools/places/nightlife.json), without a yellow light.
+const CLUBS = ['celavi', 'marquee', 'zouk', 'dashi', 'cherry'];
+export const isEvent = e => !e.club || CLUBS.includes(e.club);
+
 // Turn events into single nights between two dates.
 export function occurrences(events, firstDay, days) {
   const out = [];

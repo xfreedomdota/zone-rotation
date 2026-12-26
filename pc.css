@@ -57,8 +57,6 @@ main{display:grid;height:100dvh;grid-template:auto minmax(0,1fr)/var(--left) min
 #types header{padding-right:137px}   /* room for All and None, also with big letters */
 .both{position:absolute;top:13px;right:14px;gap:6px;padding:0}
 .both .plain{min-height:34px;padding:0 13px;font-size:.9375rem}
-[data-look=daylight] .both .plain{color:#fff;border-color:#9fb0bc}   /* they stand on its dark band here */
-[data-look=daylight] .both .plain:is(:hover,:active){background:#3a464f}
 .type{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;min-height:var(--row);border:0;font-size:1rem}
 .type.phone{display:none}   /* "Bigger letters": here the browser can zoom */
 .kind{min-height:var(--row);gap:10px;margin-left:-8px;padding-left:8px;border-radius:10px}
@@ -82,7 +80,7 @@ main{display:grid;height:100dvh;grid-template:auto minmax(0,1fr)/var(--left) min
 
 /* Before Start: what this is, and the way in. The list below it can be read already. */
 #welcome{display:flex;flex-wrap:wrap;gap:10px;padding:18px 16px 14px;border-bottom:1px solid var(--line)}
-#welcome :is(h1,p,#looks){flex:1 0 100%}
+#welcome :is(h1,p){flex:1 0 100%}
 #welcome h1{font-size:1.5rem;line-height:1.15}
 #welcome button{flex:1;min-height:42px}
 #welcome .small{padding:0;font-size:.8125rem}
