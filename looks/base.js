@@ -366,7 +366,7 @@ export class Town {
   dress() {   // makes its programs, once
     const { style, gl } = this; let own = this.worn.get(style);
     if (!own) { own = Object.fromEntries(this.begin(style).map(([name, made]) => { try { return [name, this.made(made)]; } catch (e) { throw new Error(`${style.id} ${name}: ${e.message}`); } })); this.own = own; style.prepare?.(this, gl); this.worn.set(style, own); this.opened = Math.max(this.opened, this.opened < 0 ? -1e9 : performance.now()); }
-    this.own = own;
+    this.own = own; this.cover();
   }
   // This moment: open runs from 0 to 1 while the look opens, time in seconds since it began. pinned holds them still, for pictures.
   moment() {
@@ -411,7 +411,14 @@ export class Town {
   } };
   // To put a landmark of your own in the place of the map's blocks: near() finds the buildings around a spot, hide() takes them away.
   near(lng, lat, metres) { const [x, y] = this.steps(lng, lat), out = []; for (let s = 0; s < this.count.length; s++) if (Math.hypot(this.label[s * 3] - x, this.label[s * 3 + 1] - y) < metres * 4) out.push({ s, x: this.label[s * 3], y: this.label[s * 3 + 1], foot: this.height[s * 2] / 10, top: this.height[s * 2 + 1] / 10, corners: Array.from({ length: this.count[s] }, (_, i) => [this.data.corners[(this.firstCorner[s] + i) * 4], this.data.corners[(this.firstCorner[s] + i) * 4 + 1]]) }); return out; }
-  hide(list) { const { gl, data: { solids, rows } } = this; for (const s of list) solids[s * 8 + 5] |= 32768; if (this.solids) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.solids); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, rows, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, solids); } }
+  // hide() counts for the look that calls it, in prepare(). The other looks keep the map's own blocks.
+  gone = new Map();
+  hide(list) { this.gone.set(this.style, [...(this.gone.get(this.style) ?? []), ...list]); this.cover(); }
+  cover() {
+    const { gl, data: { solids, rows } } = this, want = new Set(this.gone.get(this.style)); let change = false;
+    for (const s of new Set([...this.gone.values()].flat())) if (!!(solids[s * 8 + 5] & 32768) !== want.has(s)) { solids[s * 8 + 5] ^= 32768; change = true; }
+    if (change && this.solids) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.solids); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, rows, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT, solids); }
+  }
 
   onAdd(map, gl) {
     this.worn.clear(); this.begun.clear(); this.sheets.clear(); this.own = null;   // after the phone took the graphics away, everything is made again
@@ -718,7 +725,7 @@ export class Town {
     this.reach = Math.max(this.focus, 520 * 2 ** zoom / 78271.517);
     this.runs = this.seen = this.visible(this.info.solidStarts, this.reach * END);
     const [x, y] = this.at, [w, h] = this.townSize;
-    this.near = (x > 0 && y > 0 && x < w && y < h) || this.visible(this.info.solidStarts, this.reach * 2.6).length > 0;   // for map.js: only when nothing of this town is near, the map's own plain buildings may stand
+    this.nearby = (x > 0 && y > 0 && x < w && y < h) || this.visible(this.info.solidStarts, this.reach * 2.6).length > 0;   // for map.js: only when nothing of this town is near, the map's own plain buildings may stand
     this.woods = this.grow ? this.visible(this.info.treeStarts, this.reach * LAST_TREE) : [];
     this.shade = this.shadows ? between(13.6, 14.6, zoom) : 0;   // shadows come in slowly too
   }

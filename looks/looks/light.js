@@ -6,7 +6,8 @@
 //   before  who stands in front at every pixel (sheet "who"), for the back edges
 //   ground  plate, grid, roads, water and the round rim, from marks the map leaves behind (see MARK)
 //   draw    copy of the ground > walls, roofs, landmarks > back edges > roof lines > trees > the light on the rim
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=8dd5d106';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=701b8a66';
+import * as marina from './marina.js?v=701b8a66';
 
 const INK = {   // the colours of the look, night and day
   night: { room: '#04070C', plate: '#0B1C28', grid: '#173746', skin: '#8FC7DA', line: '#D5F1FA', road: '#5C6B73', edge: '#DCEAF0', fast: '#525F68', lane: '#F2F6F8', water: '#04090F', shore: '#2C6A82', tree: '#5FAE97' },
@@ -147,19 +148,51 @@ void main() {
   float a = max(max(slices(vAt.y, 1., 5.5) * .1, corner * .3), line(vAt.z, 2.2) * .4) * (1. - smoothstep(uReach * .7, uReach, vAt.w));
   color = vec4(mix(mix(vec3(1.), uLine, a), uLine * a, uNight), 1.);
 }`];
-// Roof lines: a ribbon along every roof edge, always equally wide on the screen, and pulled a little towards you so the roof doesn't cover half of it.
-const CREST = [`${STAND}${PAINT}${OWN}
-uniform vec2 uPixel; uniform float uPull; out float vOff; flat out float vWide; flat out vec4 vInk;
+// A line as a ribbon: always equally wide on the screen, and pulled a little towards you, so the roof it runs along doesn't cover half of it.
+const RIBBON = `
+uniform vec2 uPixel; uniform float uPull; out float vOff; flat out float vWide; flat out vec4 vInk;   // vInk.a: how strong, below 0 for a plain building
+bool ribbon(vec4 p, vec4 q, vec2 corner, float wide) {
+  if (min(p.w, q.w) < 1.) return false;
+  vec2 d = (q.xy / q.w - p.xy / p.w) / uPixel * .5; float l = length(d); d = l > 1e-3 ? d / l : vec2(1., 0.);
+  vWide = wide; vOff = (corner.y * 2. - 1.) * (wide * .5 + 1.); gl_Position = corner.x < .5 ? p : q;
+  gl_Position.xy += (vec2(-d.y, d.x) * vOff + d * (corner.x * 2. - 1.) * wide * .4) * uPixel * 2. * gl_Position.w; gl_Position.z += uPull; return true; }`;
+const LINE = `${GLSL} in float vOff; flat in float vWide; flat in vec4 vInk; uniform vec3 uLine; uniform float uNight; out vec4 color;
 void main() {
+  float a = clamp(vWide * .5 + .5 - abs(vOff), 0., 1.) * abs(vInk.a); vec3 c = vInk.a > 0. ? mix(uLine, vInk.rgb, mix(.2, .3, uNight)) : uLine;
+  color = vec4(mix(mix(vec3(1.), c, a), c * a, uNight), 1.);
+}`;
+const CREST = [`${STAND}${PAINT}${OWN}${RIBBON}
+void main() {   // along every roof edge
   Solid s = solid(aFrom.z); Wall o = stand(s); if (!o.here || o.high < o.whole - .01) { ${OUT} }
-  vec4 p = uMatrix * vec4(o.a, o.high, 1.), q = uMatrix * vec4(o.b, o.high, 1.); if (min(p.w, q.w) < 1.) { ${OUT} }
-  vec2 d = (q.xy / q.w - p.xy / p.w) / uPixel * .5; float l = length(d), far = p.w / uFocus; d = l > 1e-3 ? d / l : vec2(1., 0.);
-  vWide = mix(2.3, 1.2, smoothstep(.8, 2.2, far)); vec4 at = aCorner.x < .5 ? p : q; vOff = (aCorner.y * 2. - 1.) * (vWide * .5 + 1.);
-  at.xy += (vec2(-d.y, d.x) * vOff + d * (aCorner.x * 2. - 1.) * vWide * .4) * uPixel * 2. * at.w; at.z += uPull;
-  gl_Position = at; vInk = own(s.look); bool famous = vInk.a > 0. && vInk.a < .4;
+  vec4 p = uMatrix * vec4(o.a, o.high, 1.); float far = p.w / uFocus; vInk = own(s.look); bool famous = vInk.a > 0. && vInk.a < .4;
+  if (!ribbon(p, uMatrix * vec4(o.b, o.high, 1.), aCorner, mix(2.3, 1.2, smoothstep(.8, 2.2, far)))) { ${OUT} }
   float strong = (vInk.a > .4 || famous ? 1. : .86) * ((aFrom.w & 8192u) > 0u ? .5 : 1.) * mix(1., .42, smoothstep(.9, 2.6, far)) * roofed(); vInk.a = vInk.a > .4 ? strong : -strong;
-}`, `${GLSL} in float vOff; flat in float vWide; flat in vec4 vInk; uniform vec3 uLine; uniform float uNight; out vec4 color;
+}`, LINE];
+// Marina Bay Sands: glass like every other building, with its own edges.
+const SANDS = [`${GLSL}${HEIGHT}${marina.SANDS}${PAINT}${RIM}${OWN}
+out vec4 vPlace; out vec3 vFace; out vec3 vSpot; flat out vec4 vOwn;
 void main() {
+  vec3 p = sands(); float live = risen(uMid.xy); if (live <= .004) { ${OUT} } p.z = min(p.z * live, stack(uMid.xy));
+  gl_Position = uMatrix * vec4(within(uMid.xy + p.xy * 4.), p.z, 1.); vPlace = vec4(p, gl_Position.w / uFocus); vFace = aFace; vSpot = aSpot; vOwn = own(uLook);
+}`, `${GLSL}${GLASS}
+in vec4 vPlace; in vec3 vFace; in vec3 vSpot; flat in vec4 vOwn; uniform vec3 uEye; out vec4 color;
+void main() {
+  float turn = 1. - abs(dot(normalize(vFace), normalize(uEye - vPlace.xyz))), calm = mix(1., .6, smoothstep(.9, 2.6, vPlace.w)); bool ship = vSpot.z > 3.5;
+  vec3 c = filled(glass(under(), uSkin, ship ? mix(.14, .5, turn * turn) : mix(.27, .12, smoothstep(0., 100., vPlace.z)) * mix(.8, 1.6, turn * turn)), vOwn, ship ? .58 : mix(.52, .42, smoothstep(0., 100., vPlace.z)));
+  c = mix(c, mix(uLine, vOwn.rgb, mix(.35, .45, uNight)), (ship ? smoothstep(.75, 1., turn) * .5 : slices(vPlace.z / 3.6, 1.1, 5.5) * .34) * calm);
+  color = vec4(c, 1.);
+}`];
+const WHO_SANDS = [`${GLSL}${HEIGHT}${marina.SANDS}${RIM} void main() { vec3 p = sands(); p.z = min(p.z * risen(uMid.xy), stack(uMid.xy)); gl_Position = uMatrix * vec4(within(uMid.xy + p.xy * 4.), p.z, 1.); }`, `${GLSL} out vec4 color; void main() { color = vec4(1.); }`];
+const SANDS_LINE = [`${GLSL}${HEIGHT}${RIM}${PAINT}${OWN}${RIBBON}
+layout(location=0) in vec2 aCorner; layout(location=1) in vec3 aFrom; layout(location=2) in vec4 aTo; uniform vec4 uMid; uniform float uDown, uBehind; uniform uvec4 uLook;
+vec4 at(vec3 p) { return uMatrix * vec4(within(uMid.xy + p.xy * 4.), min(press(p.z) * uDown * risen(uMid.xy), stack(uMid.xy)), 1.); }
+void main() {
+  vec4 p = at(aFrom); float far = p.w / uFocus; vInk = own(uLook);
+  if (aTo.w < .3 || risen(uMid.xy) <= .004 || !ribbon(p, at(aTo.xyz), aCorner, (aTo.w > .9 ? mix(2.3, 1.3, smoothstep(.8, 2.2, far)) : 1.2) * mix(1., .7, uBehind))) { ${OUT} }
+  float strong = (aTo.w > .9 ? 1. : .6) * mix(1., .3, uBehind) * mix(1., .5, smoothstep(.9, 2.6, far)); vInk.a = vInk.a > .4 ? strong : -strong;
+}`, `${GLSL} in float vOff; flat in float vWide; flat in vec4 vInk; uniform vec3 uLine; uniform float uNight, uBehind; uniform sampler2D uWho; out vec4 color;
+void main() {
+  if (uBehind > .5 && dot(texelFetch(uWho, ivec2(gl_FragCoord.xy), 0), vec4(1.)) < 3.99) discard;   // its own back edges: only where nothing stands in front
   float a = clamp(vWide * .5 + .5 - abs(vOff), 0., 1.) * abs(vInk.a); vec3 c = vInk.a > 0. ? mix(uLine, vInk.rgb, mix(.2, .3, uNight)) : uLine;
   color = vec4(mix(mix(vec3(1.), c, a), c * a, uNight), 1.);
 }`];
@@ -246,19 +279,19 @@ export default {
     night: { '--condo': '#B98D78', '--nightlife': '#5D4A66', '--event': '#FFC52E', '--pill': '#0A1822EE', '--pill-ink': '#EAF8FD', '--pill-line': '#8FC7DA66', '--name': '#D9EFF7', '--name-halo': '#06121AE6', '--number': '#D9EFF7', '--number-halo': '#06121AD9', '--arrow': '#A9E4F5', '--haze': '#04070CFF', '--land': '#04070C' },
     day: { '--nightlife': '#BBA3E8', '--event': '#FFB81C', '--pill': '#FFFFFF', '--pill-ink': '#0D2A3A', '--pill-line': '#0D3A4F33', '--name': '#0D3A4F', '--name-halo': '#F3F8FAF2', '--number': '#0D3A4F', '--number-halo': '#F3F8FAE6', '--arrow': '#DCE8EE', '--haze': '#C9D6DDFF', '--land': '#F3F8FA' },
   },
-  programs: { ground: GROUND, room: ROOM, wall: WALL, roof: ROOF, who: WHO, whoRoof: WHO_ROOF, back: BACK, crest: CREST, shape: SHAPE, tree: TREE },
+  programs: { ground: GROUND, room: ROOM, wall: WALL, roof: ROOF, who: WHO, whoRoof: WHO_ROOF, back: BACK, crest: CREST, sands: SANDS, whoSands: WHO_SANDS, sandsLine: SANDS_LINE, shape: SHAPE, tree: TREE },
   prepare(town, gl) {
     // A place outside the rim isn't there, so its name shouldn't hang in the dark either: for the names it's off the screen.
     if (!town.rimmed) { town.rimmed = true; const project = town.project; town.project = function (x, y, ...rest) { const p = project.call(this, x, y, ...rest); if (this.style?.id === 'light' && Math.hypot(x - rim[0], y - rim[1]) > rim[2]) p[1] = -1e5; return p; }; }
     const buffer = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; }, on = (at, n) => { for (const i of at) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, n); } };
-    gl.bindVertexArray(null); const discs = [0, 1, 2].flatMap(k => [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]].flatMap(([x, y]) => [x, y, k]));
+    marina.place(town); gl.bindVertexArray(null); const discs = [0, 1, 2].flatMap(k => [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]].flatMap(([x, y]) => [x, y, k]));
     mine = { keen: buffer(keenness(town)), disc: buffer(new Float32Array(discs)), walls: gl.createVertexArray(), trees: gl.createVertexArray() };
     gl.bindVertexArray(mine.walls); gl.bindBuffer(gl.ARRAY_BUFFER, town.b.quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); on([1, 2, 3], 1);
     gl.bindVertexArray(mine.trees); gl.bindBuffer(gl.ARRAY_BUFFER, mine.disc); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); on([2, 3], 1); gl.bindVertexArray(null);
   },
   before(town, gl, now) {
     measure(town); const who = town.sheet('who', now.w, now.h, true), all = dyes(town);
-    town.onto(who); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('who', all); walls(town, close); gl.disable(gl.CULL_FACE); town.use('whoRoof', all); town.roofs(close);
+    town.onto(who); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('who', all); walls(town, close); gl.disable(gl.CULL_FACE); town.use('whoRoof', all); town.roofs(close); marina.draw(town, 'whoSands', all);
   },
   ground(town) { town.mask(); town.use('ground', dyes(town)); town.full(); },
   draw(town, gl, now) {
@@ -266,16 +299,17 @@ export default {
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); town.use('room', all); town.full(); gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
     town.bind(6, town.sheet('who', now.w, now.h, true)); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, under.t); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, now.w, now.h); gl.activeTexture(gl.TEXTURE0);   // the ground, to look through
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('wall', all); walls(town, runs);
-    gl.disable(gl.CULL_FACE); town.use('roof', all); town.roofs(runs); town.shapes('shape', all);
+    gl.disable(gl.CULL_FACE); town.use('roof', all); town.roofs(runs); town.shapes('shape', all); marina.draw(town, 'sands', all);
     gl.depthMask(false); gl.enable(gl.BLEND);
     // Its own back edges. Night: light on top of light. Day: ink on glass.
     gl.disable(gl.DEPTH_TEST); gl.blendEquation(gl.FUNC_ADD); dark ? gl.blendFunc(gl.ONE, gl.ONE) : gl.blendFunc(gl.DST_COLOR, gl.ZERO);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); town.use('back', all); walls(town, close); gl.disable(gl.CULL_FACE);
+    gl.blendEquation(dark ? gl.MAX : gl.MIN); marina.lines(town, 'sandsLine', { ...all, uPull: ['uniform1f', 0], uBehind: ['uniform1f', 1] });
     // Lines and trees keep the brightest (night) or the darkest (day) of what's there, so nothing adds up where they cross.
     gl.enable(gl.DEPTH_TEST); gl.blendEquation(dark ? gl.MAX : gl.MIN); gl.blendFunc(gl.ONE, gl.ONE);
     const m = town.m, [x, y] = town.at, A = [0, 6000].map(d => [m[2] * (x + d) + m[6] * y + m[14], m[3] * (x + d) + m[7] * y + m[15]]), B = [0, 6000].map(d => [m[2] * x + m[6] * (y + d) + m[14], m[3] * x + m[7] * (y + d) + m[15]]), [p, q] = Math.abs(A[1][1] - A[0][1]) > Math.abs(B[1][1] - B[0][1]) ? A : B;
     const slope = Math.abs(q[1] - p[1]) > 1e-6 ? (q[0] - p[0]) / (q[1] - p[1]) : 1, pull = Math.min(0, p[0] - slope * p[1]) * 0.0015;
-    town.use('crest', { ...all, uPull: ['uniform1f', pull] }); walls(town, runs);
+    all.uPull = ['uniform1f', pull]; town.use('crest', all); walls(town, runs); marina.lines(town, 'sandsLine', { ...all, uBehind: ['uniform1f', 0] });
     if (woods.length) { town.use('tree', all); trees(town, woods); }
     gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.depthMask(true);
     town.beam();

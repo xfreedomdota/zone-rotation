@@ -1,11 +1,11 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=8dd5d106';
-import * as N from './screen-logic.js?v=8dd5d106';
-import * as C from './closures.js?v=8dd5d106';
-import { ICONS } from './labels.js?v=8dd5d106';   // the same icons as on the map
-import { slider } from './slide.js?v=8dd5d106';
-import { newest } from './fresh.js?v=8dd5d106';
+import * as Z from './logic.js?v=701b8a66';
+import * as N from './screen-logic.js?v=701b8a66';
+import * as C from './closures.js?v=701b8a66';
+import { ICONS } from './labels.js?v=701b8a66';   // the same icons as on the map
+import { slider } from './slide.js?v=701b8a66';
+import { newest } from './fresh.js?v=701b8a66';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -109,8 +109,22 @@ const loadPlaces = async () => {
   const r = await fetch('town/places.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status);
   places = N.cleanPlaces(await r.json()); city?.setPlaces(places); draw();
 };
+// A 3D look to try out while driving: ?look=light behind the address. Without it everything stays as it is. The looks are made in lab/briefing.
+const LOOK = /^[a-z]+$/.exec(new URLSearchParams(location.search).get('look') ?? '')?.[0];
+let dress = () => {};
+async function tryLook() {
+  const { default: look } = await import(`./looks/looks/${LOOK}.js?v=701b8a66`); await city.ready; await city.town.getReady(look);
+  let was = null, inked = [];
+  dress = night => {
+    if (night === was) return;
+    for (const k of inked) page.style.removeProperty(k);
+    inked = Object.entries(look.ink?.[night ? 'night' : 'day'] ?? {}).map(([k, v]) => { page.style.setProperty(k, v); return k; });   // its colours go over the ones in map.css
+    city.wear(look, was !== null); was = night;
+  };
+  draw();
+}
 async function openMap() {
-  const file = import('./map.js?v=8dd5d106'); file.catch(() => {});
+  const file = LOOK ? import('./looks/map.js?v=701b8a66') : import('./map.js?v=701b8a66'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
   try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks); } catch { /* same as no map */ }
@@ -119,10 +133,11 @@ async function openMap() {
   city?.setPlaces(places);
   if (fix) city?.me(fix);
   draw();
+  if (city && LOOK) tryLook().catch(e => console.warn(`${LOOK}: ${e.message}`));
 }
 function goTo(key, spot) {
   $('find').blur();   // puts the phone's keyboard away
-  if (open && off.delete(open)) save('zone-hide', [...off]);   // picked from a type's list, so that type shows again
+  if (open && off.delete(open)) save('zone-off', [...off]);   // picked from a type's list, so that type shows again
   city?.goTo(spot); picked = city && key; draw();
 }
 
@@ -199,7 +214,7 @@ function draw() {
   if (held()) return;
   const t = now(), day = Z.sgDate(t), night = Z.isNight(t), list = Z.highlights(data.events, t), shut = closures(), date = [document.createTextNode(N.tidy(dayName(day)))];
   drawnAt = me;
-  page.classList.toggle('night', night);
+  page.classList.toggle('night', night); dress(night);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(page).getPropertyValue('--sheet').trim();
   if (data.holidays[day]) date.push(' ', el('span', data.holidays[day]));
   fill($('date'), date);
@@ -332,7 +347,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=8dd5d106').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=701b8a66').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };

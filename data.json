@@ -353,7 +353,7 @@
   },
   {
    "id": "zouk26",
-   "name": "Zouk club night",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",
@@ -367,7 +367,7 @@
   },
   {
    "id": "zouk30",
-   "name": "Zouk club night",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",
@@ -394,7 +394,7 @@
   },
   {
    "id": "marquee",
-   "name": "Marquee club night",
+   "name": "Marquee",
    "short": "Marquee",
    "place": "marquee",
    "club": "marquee",
@@ -411,7 +411,7 @@
   },
   {
    "id": "celavi",
-   "name": "CÉ LA VI (usual night)",
+   "name": "CÉ LA VI",
    "short": "CÉ LA VI",
    "place": "celavi",
    "club": "celavi",
@@ -429,7 +429,7 @@
   },
   {
    "id": "zouk",
-   "name": "Zouk (usual night)",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",
@@ -447,7 +447,7 @@
   },
   {
    "id": "zouksat",
-   "name": "Zouk (usual night)",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",
@@ -464,7 +464,7 @@
   },
   {
    "id": "cherry",
-   "name": "Cherry (usual night)",
+   "name": "Cherry",
    "short": "Cherry",
    "place": "cherry",
    "club": "cherry",
@@ -482,7 +482,7 @@
   },
   {
    "id": "cherrysat",
-   "name": "Cherry (usual night)",
+   "name": "Cherry",
    "short": "Cherry",
    "place": "cherry",
    "club": "cherry",
@@ -499,7 +499,7 @@
   },
   {
    "id": "dashi",
-   "name": "Dashi Go-Go club night",
+   "name": "Dashi",
    "short": "Dashi",
    "place": "dashi",
    "club": "dashi",
@@ -517,7 +517,7 @@
   },
   {
    "id": "dashisat",
-   "name": "Dashi Go-Go club night",
+   "name": "Dashi",
    "short": "Dashi",
    "place": "dashi",
    "club": "dashi",
@@ -532,7 +532,7 @@
   },
   {
    "id": "yang",
-   "name": "Yang Club (usual night)",
+   "name": "Yang Club",
    "short": "Yang Club",
    "place": "yang",
    "club": "yang",
@@ -549,7 +549,7 @@
   },
   {
    "id": "yangweekend",
-   "name": "Yang Club (usual night)",
+   "name": "Yang Club",
    "short": "Yang Club",
    "place": "yang",
    "club": "yang",
@@ -567,7 +567,7 @@
   },
   {
    "id": "tuff",
-   "name": "Tuff Club (usual night)",
+   "name": "Tuff Club",
    "short": "Tuff Club",
    "place": "tuff",
    "club": "tuff",
@@ -584,7 +584,7 @@
   },
   {
    "id": "tuffsat",
-   "name": "Tuff Club (usual night)",
+   "name": "Tuff Club",
    "short": "Tuff Club",
    "place": "tuff",
    "club": "tuff",
@@ -601,7 +601,7 @@
   },
   {
    "id": "rasa",
-   "name": "RASA club night",
+   "name": "RASA",
    "short": "RASA",
    "place": "rasa",
    "club": "rasa",
@@ -617,7 +617,7 @@
   },
   {
    "id": "rasasat",
-   "name": "RASA club night",
+   "name": "RASA",
    "short": "RASA",
    "place": "rasa",
    "club": "rasa",
@@ -680,7 +680,7 @@
   },
   {
    "id": "zouk0122",
-   "name": "Zouk (usual night)",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",
@@ -694,7 +694,7 @@
   },
   {
    "id": "zouk0129",
-   "name": "Zouk (usual night)",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",
@@ -708,7 +708,7 @@
   },
   {
    "id": "zouk0219",
-   "name": "Zouk (usual night)",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",
@@ -722,7 +722,7 @@
   },
   {
    "id": "zouk0226",
-   "name": "Zouk (usual night)",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",
@@ -736,7 +736,7 @@
   },
   {
    "id": "zouk0319",
-   "name": "Zouk (usual night)",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",
@@ -750,7 +750,7 @@
   },
   {
    "id": "zouk0326",
-   "name": "Zouk (usual night)",
+   "name": "Zouk",
    "short": "Zouk",
    "place": "clarke",
    "club": "zouk",

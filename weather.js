@@ -1,7 +1,7 @@
 // Rain in town: NEA's rain gauges and 2-hour forecast, both free on data.gov.sg. Tested in weather.test.mjs.
 // Its licence wants the source named and linked on the screen: https://data.gov.sg/open-data-licence
 // We ask for the whole island, so where the phone is never leaves the phone.
-import { km } from './logic.js?v=8dd5d106';
+import { km } from './logic.js?v=701b8a66';
 
 const API = 'https://api-open.data.gov.sg/v2/real-time/api/';
 const MIN = 60000;

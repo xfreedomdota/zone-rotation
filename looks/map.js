@@ -1,10 +1,10 @@
 // A COPY of ../../map.js for the mock-ups, so the app itself doesn't change. New here: masks() and city.wear(look).
 // The map: ground and roads (MapLibre with free OpenFreeMap tiles), the 3D town (town3d.js), the names (labels.js)
 // and the camera, which follows you like a car's navigation: tilted, looking the way you drive.
-import { Town, hex } from './base.js?v=8dd5d106';
-import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=8dd5d106';
-import { cutOut } from './edge.js?v=8dd5d106';
-import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=8dd5d106';
+import { Town, hex } from './base.js?v=701b8a66';
+import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=701b8a66';
+import { cutOut } from './edge.js?v=701b8a66';
+import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=701b8a66';
 
 const OWN_GROUND = false;                // the ground's tiles are packed with this page. false: from OpenFreeMap, like in the app
 const HOLD = 30000;                     // after a touch, the map waits this long before it follows you again
@@ -94,7 +94,7 @@ export async function setupMap(box, places = [], hooks = {}) {
   const css = () => { const s = getComputedStyle(document.documentElement); return n => s.getPropertyValue(n).trim(); };
   let c = css(), map;
   // Our own ground: its tiles are packed in two files: the town, and what you see around it or from very far away. The second one is only fetched once you look there.
-  const read = (file, how) => keepTrying(async () => { const r = await fetch(`ground/${file}`); if (!r.ok) throw new Error(r.status); return r[how](); });
+  const read = (file, how) => keepTrying(async () => { const r = await fetch(new URL(`ground/${file}`, import.meta.url)); if (!r.ok) throw new Error(r.status); return r[how](); });
   const index = OWN_GROUND && read('index.json', 'json'), packs = [];
   lib.addProtocol('ground', async ({ url }) => {
     const at = (await index)[url.slice('ground://'.length)];
@@ -143,7 +143,7 @@ export async function setupMap(box, places = [], hooks = {}) {
   // The 3D town. town.json (small) says where everything is, so names and your arrow can already show.
   // The buildings are a file of 4 MB and come last: on a slow line they'd hold up the roads.
   let town = null, labels = null, info = null, spots = [];
-  const get = (file, how) => keepTrying(async () => { const r = await fetch(`../town/${file}`, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r[how](); });
+  const get = (file, how) => keepTrying(async () => { const r = await fetch(new URL(`../town/${file}`, import.meta.url), { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r[how](); });
   // When our own names aren't there after 15 seconds, the map's names help out. They leave as soon as ours arrive.
   let helping = false;
   const spare = on => { helping = on; if (!lost) for (const id of ['small-names', 'names', 'expressways', 'districts']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }, late = setTimeout(spare, 15000, true);
