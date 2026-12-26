@@ -76,9 +76,10 @@ export const ongoing = (o, now) => !!o.start && ['today', 'on', 'ending'].includ
 // Dark colours from 7 pm to 7 am.
 export const isNight = d => sgHour(d) >= 19 || sgHour(d) < 7;
 
-// "10:30 pm" and "11 pm". Written by hand, because an iPhone's own way is "11 PM".
+// "10:30 pm" and "11 pm". Written by hand, because an iPhone's own way is "11 PM". 12 am and 12 pm are easy to mix up, so those two get words.
 export function fmt(d) {
   const h = sgHour(d), m = d.getUTCMinutes();
+  if (!m && h % 12 === 0) return h ? '12 noon' : 'midnight';
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
 }
 

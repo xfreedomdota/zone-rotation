@@ -1,0 +1,15 @@
+/* The page around the mock-ups. The looks themselves are in looks/. */
+html,body{margin:0;height:100%;background:#0b1118;font:500 16px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+body{--below:calc(114px + env(safe-area-inset-bottom))}   /* the two rows of buttons */
+#view{position:fixed;inset:0;overflow:hidden}
+#map{position:absolute!important;inset:0;--over:var(--below)}
+#say{position:absolute;left:50%;top:38%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 64px);margin:0;padding:12px 18px;border-radius:14px;background:#0f1822e6;text-align:center;color:#eef3f8}
+#say:empty{display:none}
+#more{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:6px}
+#looks{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left))}
+button{min-width:0;min-height:46px;padding:0 10px;border:1px solid #ffffff3d;border-radius:12px;background:#0f1822e6;color:#eef3f8;font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#more button{min-height:44px;padding:0 13px;border-radius:22px;font-size:.9375rem}
+button[aria-pressed=true]{background:#eef3f8;color:#0f1822;border-color:#eef3f8}
+button:focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
+@media (orientation:landscape){body{--below:calc(62px + env(safe-area-inset-bottom))}#looks{grid-template-columns:repeat(6,1fr)}}
+.bare :is(#more,#looks){display:none}.bare #map{--over:0px}

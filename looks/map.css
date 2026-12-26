@@ -1,0 +1,19 @@
+/* Colours of the map, by day and at night. map.js reads these.
+   One colour per type everywhere: map, list and filter. Yellow is only ever an event.
+   The type colours were picked by a small search, so they stay different for colour-blind drivers too. */
+:root{
+  --event:#ffbe2e;--club:#5b16b8;--bar:#da1ca1;--food:#b46200;--mall:#007878;--hotel:#1a63ea;--condo:#6d4e38;--landmark:#1b394c;--caltex:#125c00;--nightlife:#6f5b86;--trouble:#b30105;--on-type:#fff;--on-event:#12202b;
+  --land:#e6eae7;--park:#cbe2bd;--wood:#b9d7a9;--sand:#efe5cb;--pitch:#b5d8a5;--water:#9fcfee;
+  --road:#fff;--road-edge:#c6cfd3;--lane:#d5dcdf;--highway:#8e99a2;--highway-edge:#737e87;--arrow:#93a1aa;--name:#43515b;--name-halo:#ffffffe6;
+  --building:#eceef0;--roofline:#ffffffd9;--glass:#7f9db538;--lamp:#00000000;--tree:#7fb06b;--tree2:#a3c88a;--shadow:#24364838;--haze:#e6eae7d9;--rain:#3a6d96;--rain-streak:#2f638f8c;
+  --pill:#fff;--pill-ink:#12202b;--pill-line:#12202b24;--number:#3d4b55;--number-halo:#ffffffd9;--me:#1668e8}
+.night{
+  --club:#b6a8ff;--bar:#e55ac7;--food:#f78206;--mall:#55ccc6;--hotel:#3c94f8;--condo:#c9b08e;--landmark:#cbe0ef;--caltex:#7cf5a0;--nightlife:#a08fbb;--trouble:#f9566d;--on-type:#0d151b;
+  --land:#101920;--park:#14281f;--wood:#10231b;--sand:#2b2a25;--pitch:#183427;--water:#0c2b47;
+  --road:#30404d;--road-edge:#1b2731;--lane:#4a5a67;--highway:#7b8894;--highway-edge:#4d5963;--arrow:#6d7e8b;--name:#c8d4dc;--name-halo:#101920e6;
+  --building:#26363f;--roofline:#9cc3e066;--glass:#0a131a80;--lamp:#d6e8f6d9;--tree:#1b3b2e;--tree2:#27523f;--shadow:#00000080;--haze:#101920e6;--rain:#8fbce6;--rain-streak:#a9cdf08c;
+  --pill:#17232d;--pill-ink:#f1f5f8;--pill-line:#ffffff2b;--number:#dbe6ee;--number-halo:#101920d9;--me:#3f8cff}
+
+#map{position:relative;background:var(--land);overflow:hidden}
+#map>.names{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#map .maplibregl-canvas:focus-visible{outline:3px solid var(--pill-ink);outline-offset:-3px}

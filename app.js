@@ -1,10 +1,11 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=e2f043a7';
-import * as N from './screen-logic.js?v=e2f043a7';
-import * as C from './closures.js?v=e2f043a7';
-import { ICONS } from './labels.js?v=e2f043a7';   // the same icons as on the map
-import { slider } from './slide.js?v=e2f043a7';
+import * as Z from './logic.js?v=38d3406d';
+import * as N from './screen-logic.js?v=38d3406d';
+import * as C from './closures.js?v=38d3406d';
+import { ICONS } from './labels.js?v=38d3406d';   // the same icons as on the map
+import { slider } from './slide.js?v=38d3406d';
+import { newest } from './fresh.js?v=38d3406d';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -109,7 +110,7 @@ const loadPlaces = async () => {
   places = N.cleanPlaces(await r.json()); city?.setPlaces(places); draw();
 };
 async function openMap() {
-  const file = import('./map.js?v=e2f043a7'); file.catch(() => {});
+  const file = import('./map.js?v=38d3406d'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
   try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks); } catch { /* same as no map */ }
@@ -331,7 +332,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=e2f043a7').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=38d3406d').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };
@@ -506,7 +507,8 @@ function wakeUp() {
   if (Date.now() - freshAt > MINUTE) { freshAt = Date.now(); loadRoads().then(draw); loadRain().then(draw); refresh(); }
   draw(); check();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeUp(); });
+const update = () => newest(import.meta.url, 'version.txt', remember);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { update(); wakeUp(); } });
 window.addEventListener('online', wakeUp);
 function start() {
   if (running) return;
@@ -529,6 +531,7 @@ async function loadEvents() {
 // If this fails the old list stays, or the list says it didn't load.
 const refresh = () => loadEvents().catch(() => { loaded ||= null; }).then(draw);
 
+update();   // is there a newer version online?
 arrange(); draw();
 refresh(); openMap();
 loadRoads().then(draw); loadRain().then(draw);
