@@ -1,5 +1,5 @@
 // Pure helpers for the screen around the map. No page, no GPS. Tested in screen-logic.test.mjs.
-import { km, fmt } from './logic.js?v=172907ea';
+import { km, fmt } from './logic.js?v=b5f1d07e';
 
 export const KINDS = ['club', 'bar', 'food', 'mall', 'hotel', 'condo', 'landmark', 'caltex'];   // the kinds of place in town/places.json
 export const TYPES = ['event', ...KINDS, 'road', 'rain', 'number'];                    // everything the filter can switch on or off

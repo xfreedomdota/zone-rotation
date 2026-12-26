@@ -2,7 +2,7 @@
 // While your finger has it, it's exactly where your finger is. Let go and it goes the rest of the way by itself, and a finger can catch it on its way.
 // The arrow at its top does the same with one tap. On <html>: full = the map reaches under the list, held = a finger has the list, away = only its edge is left.
 // How that looks is in mobile.css. What the map does meanwhile is in map.js, see stretch().
-import { slidesOff } from './screen-logic.js?v=172907ea';
+import { slidesOff } from './screen-logic.js?v=b5f1d07e';
 
 const MS = 500, EASE = 'cubic-bezier(.32,.72,0,1)';   // the timing of an iPhone's own sheets
 const TAP = 10;                                       // a finger that moved less than this many pixels only wanted to tap
@@ -42,11 +42,13 @@ export function slider({ sheet, grip, map, ready, done }) {
   }
   function release(e) {
     const d = drag, t = e.timeStamp; drag = null;
-    if (!d?.on) return;
-    const last = d.past.filter(p => t - p[0] < 100), [a, b] = [last[0], last.at(-1)], speed = b?.[0] > a?.[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
+    if (!d?.kept && !d?.on) return;
     quiet = performance.now() + 400;
-    finish(slidesOff({ at: d.at, all: d.all, speed, was: d.was }));
-    if (d.far < TAP && !d.caught) d.button?.click();   // a shaky tap still counts as one
+    if (d.on) {
+      const last = d.past.filter(p => t - p[0] < 100), [a, b] = [last[0], last.at(-1)], speed = b?.[0] > a?.[0] ? (b[1] - a[1]) / (b[0] - a[0]) : 0;
+      finish(slidesOff({ at: d.at, all: d.all, speed, was: d.was }));
+    }
+    if (e.type === 'touchend' && d.far < TAP && !d.caught) d.button?.click();   // a shaky tap still counts as one. The browser doesn't send its own any more
   }
 
   const finger = ({ clientX: x, clientY: y }) => sideways.matches ? [x, y] : [y, x];   // along the way, and across it
@@ -60,15 +62,17 @@ export function slider({ sheet, grip, map, ready, done }) {
   sheet.addEventListener('touchmove', e => {
     if (!drag) return;
     const [along, across] = finger(e.touches[0]), far = Math.abs(along - drag.first), aside = Math.abs(across - drag.across);
+    drag.far = Math.max(drag.far, far);
     if (!drag.on) {
-      if (Math.max(far, aside) < 4) return;
       // Only along its way. And a long list scrolls first: it comes along only when you pull it down from its very top.
-      const right = has('away') ? along < drag.first : along > drag.first, scrolls = !sideways.matches && !has('away') && drag.box?.scrollTop > 0;
-      if (!right || far <= aside || scrolls || !e.cancelable) { drag = null; return; }
+      const right = has('away') ? along < drag.first : along > drag.first, scrolls = !sideways.matches && !has('away') && drag.box?.scrollTop > 0, ours = right && far > aside && !scrolls && e.cancelable;
+      if (ours && far >= 1) { e.preventDefault(); drag.kept = true; }   // from the first pixel: once an iPhone has begun to scroll, it doesn't stop for us any more
+      if (Math.max(far, aside) < 4) return;
+      if (!ours) { drag = null; return; }
       take(along);
     }
     e.preventDefault();
-    drag.far = Math.max(drag.far, far); drag.past.push([e.timeStamp, along]);
+    drag.past.push([e.timeStamp, along]);
     drag.at = Math.min(drag.all, Math.max(0, drag.from + along - drag.along)); put(drag.at);
   }, { passive: false });
   for (const type of ['touchend', 'touchcancel']) sheet.addEventListener(type, release, { passive: true });

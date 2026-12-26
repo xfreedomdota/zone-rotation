@@ -1,9 +1,9 @@
 // The map: ground and roads (MapLibre with free OpenFreeMap tiles), the 3D town (town3d.js), the names (labels.js)
 // and the camera, which follows you like a car's navigation: tilted, looking the way you drive.
-import { Town, hex } from './town3d.js?v=172907ea';
-import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=172907ea';
-import { cutOut } from './edge.js?v=172907ea';
-import { KINDS, keepTrying } from './screen-logic.js?v=172907ea';
+import { Town, hex } from './town3d.js?v=b5f1d07e';
+import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=b5f1d07e';
+import { cutOut } from './edge.js?v=b5f1d07e';
+import { KINDS, keepTrying } from './screen-logic.js?v=b5f1d07e';
 
 const HOLD = 30000;                     // after a touch, the map waits this long before it follows you again
 const START = { lng: 103.8545, lat: 1.2895 };   // Marina Bay, until the phone knows where you are

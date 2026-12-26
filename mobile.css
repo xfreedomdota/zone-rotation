@@ -51,15 +51,15 @@ header,#grip{touch-action:none;-webkit-user-select:none;user-select:none}   /* h
 #types,#one{bottom:var(--box,0px)}   /* and its list ends above the box. --box is how tall the box is, from app.js */
 .note{font-size:var(--size-box);line-height:1.3;box-shadow:0 1px 7px #0a141e66}   /* a small shadow, because #notes cuts it off 8 px outside the box */
 .note b{font-size:var(--size-head);line-height:1.15;margin-bottom:2px}
-.note{margin-top:18px}   /* the arrow stays in sight above it, and the line with the date makes room */
+.note{margin-top:20px}   /* the arrow stays in sight above it, and the line with the date makes room */
 .told #home header{opacity:0}
-.told #grip{height:18px}
+.told #grip{height:20px;padding-top:3px}
 #filter:not([hidden])~#notes .note{margin-top:8px}
 /* With the list away it stands on the edge that's left */
 .full #sheet.told{overflow:visible}
 .away #notes#notes{top:0;bottom:auto;transform:translateY(-100%)}
 .away #notes .note{margin-top:8px}
-.away .told #grip{height:calc(var(--strip) + var(--safe))}
+.away .told #grip{height:calc(var(--strip) + var(--safe));padding-top:6px}
 /* All the closed roads of one night are a long text. It runs under the sign and never gets bigger, so every road is on the screen at once. */
 .note.long{display:flow-root;padding-block:9px 10px;font-size:1.0625rem;line-height:1.25}
 .note.long .disc{float:left;margin:2px 12px 4px 2px}
@@ -112,6 +112,7 @@ html{touch-action:manipulation}
   .away #map{--over:env(safe-area-inset-bottom);--more:0px;--over-right:var(--strip);--more-right:var(--safe)}
   .away #notes#notes{transform:translateX(-100%)}
   .typing #sheet{left:auto;width:var(--side)}
+  #looks button{font-size:clamp(.6875rem,1.5vw,.8125rem)}   /* the panel is narrower than the phone is upright */
 }
 @media(max-width:389px){html.big{--size-name:1.25rem;--size-when:1.1875rem}}   /* so the longest time, "About 10:30 pm to about 3:30 am", stays on one line */
 @media(max-height:500px){   /* hardly any room above the keyboard, so only the search box and what it finds stay */
