@@ -2,13 +2,13 @@
 // At night warm is light, by day warm is dark: real heat cameras have both.
 // How it works: ground, walls, roofs, machines, landmarks and trees only say how warm they are. view() turns that into grey, or into the colour of a place that's open.
 // At the end the whole picture goes through LENS once: a bit soft, with a thin ring around hot things, as in a real one.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=796302d0';
-import * as marina from './marina.js?v=796302d0';
-import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=796302d0';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=fe02721a';
+import * as marina from './marina.js?v=fe02721a';
+import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=fe02721a';
 
 const CAMERA = `
 uniform vec4 uFar; uniform float uOpen, uNight;
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float box(float x, float a, float b, float w) { return mix(smoothstep(a - w, a + w, x) * (1. - smoothstep(b - w, b + w, x)), b - a, smoothstep(.3, .8, w)); }   // 1 from a to b with soft ends. Too small for the screen: its average
 // h: how warm. place: the colour of an open place, it only shows where it's warm. d: how far away, the far end is as cold as the sky.
 vec3 view(float h, vec4 place, float d) {
@@ -29,7 +29,8 @@ void main() {
   Solid s = solid(aFrom.z); if (!wall(s)) { gl_Position = vec4(2., 2., 2., 1.); return; }
   vec2 a = vec2(aFrom.xy), b = vec2(aTo.xy), along = b - a; float metres = max(length(along) * .25, .01), down = sunk(s, aFrom.z), foot = press(s.foot) * down, high = press(s.top) * down, z = mix(foot, high, aCorner.y);
   gl_Position = uMatrix * vec4(mix(a, b, aCorner.x), z, 1.); gl_Position.z -= gl_Position.w * high * 2e-6;   // where two walls lie in one plane, the higher house wins
-  vFront = (aFrom.w & 8192u) > 0u ? 5u : front(s); vec2 bay = BAY[vFront]; vTile = vec2(aCorner.x * max(1., floor(metres / bay.x + .35)), z / bay.y); vAlong = vec2(aCorner.x * metres, metres);
+  // Only low walls have no windows.
+  vFront = (aFrom.w & 8192u) > 0u && high - foot < 22. ? 5u : front(s); if (vFront == 5u && s.top > 13.) vFront = fract(s.mid.x * .37) < .5 ? 1u : 2u; vec2 bay = BAY[vFront]; vTile = vec2(aCorner.x * max(1., floor(metres / bay.x + .35)), z / bay.y); vAlong = vec2(aCorner.x * metres, metres);
   vMore = vec3(z, high - z, gl_Position.w); vOwn = vec3(fract(sin(dot(s.mid, vec2(.0127, .0311))) * 437.58), dot(normalize(vec2(along.y, -along.x)), vec2(-.92, .39)), dot(along, along)); vPlace = place(s.look);
 }`, `${HEAD}${CAMERA}
 in vec3 vMore; in vec2 vTile, vAlong; flat in vec3 vOwn; flat in uint vFront; flat in vec4 vPlace; out vec4 color;
@@ -118,18 +119,18 @@ void main() {
   float h = mix(mix(.27, .24, uNight), grass, green) + .07 * (slow.r - .5) + .05 * (mid.r - .5); h = mix(h, mix(.3, .3, uNight), side);
   h = mix(h, mix(.14, .29, uNight), within(at) * smoothstep(.05, .5, textureLod(uWood, at / uTownSize, max(blur - 1., 1.6)).r) * (1. - side) * .8);   // under trees
   h += .1 * (1. - exp(-near / 7.)) * (1. - road);   // walls warm the ground at their foot
-  h = mix(h, tar + .09 * (mid.g - .5) + .05 * (slow.b - .5) - .2 * m.b * high, road); h = mix(h, .035 + .02 * (slow.r - .5), water);
+  h = mix(h, tar + .05 * (mid.g - .5) + .05 * (slow.g - .5) - .2 * m.b * high, road); h = mix(h, .035 + .02 * (slow.r - .5), water);
   color = vec4(view(h, vec4(0.), far), 1.);
 }`];
 // The whole picture once more: edges a bit soft, and a thin ring around whatever is warmer than what's next to it. Yellow stays sharp, by day with a dark ring.
 const LENS = [FULL, `${HEAD} in vec2 vAt; uniform sampler2D uMask; uniform vec2 uPixel; uniform float uDot, uNight; out vec4 color;
-vec3 at(vec2 q) { return texture(uMask, vAt + q * uPixel * uDot).rgb; } float yellow(vec3 c) { return smoothstep(.18, .4, min(c.r, c.g) - c.b); }
+vec3 at(vec2 q) { return texture(uMask, vAt + q * uPixel * uDot).rgb; } float yellow(vec3 c) { return smoothstep(.1, .55, min(c.r, c.g) - c.b); }
 void main() {
   vec3 c = at(vec2(0.)), soft = (c + at(vec2(.8, .35)) + at(vec2(-.35, .8)) + at(vec2(-.8, -.35)) + at(vec2(.35, -.8))) * .2, wide = vec3(0.); float ring = 0., own = yellow(c);
   for (int i = 0; i < 8; i++) { float a = float(i) * .7853982 + .2, r = i % 2 == 0 ? 2.1 : 4.4; vec3 s = at(vec2(cos(a), sin(a)) * r); wide += s * .125; if (i % 2 == 0) ring += yellow(s) * .25; }
   float now = dot(soft, vec3(.3, .6, .1)), round_ = dot(wide, vec3(.3, .6, .1)), hot = mix(1. - min(now, round_), max(now, round_), uNight);
   soft = mix(soft + (now - round_) * mix(.55, .85, uNight) * smoothstep(.35, .75, hot), c, own);
-  color = vec4(mix(soft, vec3(.29, .19, 0.), (1. - uNight) * smoothstep(.02, .3, ring) * (1. - own) * .9), 1.);
+  color = vec4(mix(soft, vec3(.29, .19, 0.), (1. - uNight) * smoothstep(0., .5, ring) * (1. - own) * .9), 1.);
 }`];
 
 let own = null;   // what prepare() made

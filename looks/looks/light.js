@@ -6,8 +6,8 @@
 //   before  who stands in front at every pixel (sheet "who"), for the back edges
 //   ground  plate, grid, roads, water and the round rim, from marks the map leaves behind (see MARK)
 //   draw    the rim > copy of the ground > walls, roofs, landmarks, trees > back edges > roof lines > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=796302d0';
-import * as marina from './marina.js?v=796302d0';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=fe02721a';
+import * as marina from './marina.js?v=fe02721a';
 
 const INK = {   // the colours of the look, night and day
   night: { room: '#04070C', plate: '#0B1C28', grid: '#173746', skin: '#8FC7DA', line: '#D5F1FA', road: '#5C6B73', edge: '#DCEAF0', fast: '#47545C', lane: '#FFFFFF', water: '#04090F', shore: '#2C6A82', tree: '#5FAE97' },
@@ -284,14 +284,15 @@ export function pull(town) {
   return Math.min(0, p[0] - slope * p[1]) * 0.0015;
 }
 // While a look opens, the names, the pins, the areas, the arrows and the light over events wait until the town stands: nothing in the first three quarters, everything at the end. Gives back how much of it shows now. All my looks use this.
-let began = 0, held = false; const kept = {};
+let began = 0, turn = 0, held = false; const kept = {};
 export function late(town, now) {
   const much = Math.min(1, Math.max(0, now.open * 4 - 3)), names = document.querySelector('#map > .names'), { style, map } = town, hold = !much;
   if (town.pinned) { if (names) names.style.opacity = much; } else if (now.open < 1 && began !== town.opened) { began = town.opened; names?.animate([{ opacity: 0 }, { opacity: 0, offset: Math.max(0, (0.75 - now.open) / (1 - now.open)) }, { opacity: 1 }], (1 - now.open) * style.opening); }   // an animation ends by itself, whatever happens to the look meanwhile
-  if (hold !== held) { held = hold; setTimeout(() => { if (town.style === style) for (const [id, k] of [['area', 'fill-opacity'], ['area-edge', 'line-opacity'], ['arrows', 'icon-opacity']]) { if (hold) kept[id] = map.getPaintProperty(id, k); map.setPaintProperty(id, k, hold ? 0 : kept[id] ?? 1); } }); }
+  if (turn !== town.opened) { turn = town.opened; held = false; }   // a new opening: the map has just set everything again
+  if (hold !== held) { held = hold; setTimeout(() => { if (town.style === style) for (const [id, k] of [['area', 'fill-opacity'], ['area-edge', 'line-width'], ['arrows', 'icon-opacity']]) { if (hold) kept[id] = map.getPaintProperty(id, k); map.setPaintProperty(id, k, hold ? 0 : kept[id]); } }); }   // only what the map sets again by itself, in case another look goes on before this one is open
   return much;
 }
-export const beams = (town, much) => { if (much) town.beam('beam', much < 1 ? { uStrong: ['uniform1f', 0.75 * much] } : {}); };
+export const beams = (town, much, extra) => { if (much) town.beam('beam', { ...extra, ...(much < 1 && { uStrong: ['uniform1f', 0.75 * much] }) }); };
 // How many pixels one point has, and how many pixels wide a side street, a road and a highway are in the middle of the picture.
 export function points(town) { const { gl } = town, pt = gl.drawingBufferWidth / gl.canvas.clientWidth, px = 2 ** town.map.getZoom() / 78271.517 * pt; return { uPt: ['uniform1f', pt], uWide: ['uniform3f', 7.5 * px, 11 * px, 14 * px] }; }
 const dyes = town => { const c = INK[town.look.night ? 'night' : 'day'], all = { uRim: ['uniform3f', ...rim], uMe2: ['uniform2f', ...(town.me[0] ? town.me : town.at)], uUnder: ['uniform1i', 5], uWho: ['uniform1i', 6], uFocus2: ['uniform1f', town.focus], uReach: ['uniform1f', REACH], ...points(town) }; for (const [k, name] of Object.entries({ room: 'uRoom', plate: 'uPlate', grid: 'uGrid', skin: 'uSkin', line: 'uLine', road: 'uRoad', edge: 'uEdge2', fast: 'uFast', lane: 'uLane', water: 'uWater', shore: 'uShore', tree: 'uTree' })) all[name] = numbers(c[k]); return all; };
