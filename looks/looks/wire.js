@@ -1,11 +1,11 @@
 // WIRE: the holographic wireframe. Black boxes, bright edges: the model itself, before anybody painted it.
 // Every building is filled with the colour of the ground, so it hides what's behind it. All lines are ribbons, equally thick everywhere. The event is the only solid thing.
 //   before  who stands in front at every second pixel (sheet "whose"), for a building's own back edges
-//   ground  the net on the land, the net on the water, the shore and the rails of the roads, from marks the map leaves behind (see MARK)
+//   ground  the net on the land, the net on the water, the shore and the rails of the roads, from marks the map leaves behind (see MARK in light.js)
 //   draw    boxes with their net > landmarks > own back edges > edges > trees > at night a small glow > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=e8201ee6';
-import * as marina from './marina.js?v=e8201ee6';
-import { OWN, RIBBON, OUT, numbers, pull, late, beams } from './light.js?v=e8201ee6';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON } from '../base.js?v=ead5a633';
+import * as marina from './marina.js?v=ead5a633';
+import { OWN, RIBBON, OUT, MARK, LEAVES, STREETS, numbers, points, pull, late, beams } from './light.js?v=ead5a633';
 
 const INK = {   // the colours of the look, night and day
   night: { base: '#020507', gap: '#10191E', rail: '#F4FBFF', side: '#A9C3CE', land: '#14313D', water: '#123A5E', shore: '#3F86B5', edge: '#B9D3DE', mesh: '#3D6373', tree: '#2F7A5C', lit: '#FFF3D2' },
@@ -39,34 +39,22 @@ void main() {
 }`;
 
 // ---------------- the ground ----------------
-// The map draws marks instead of colours: red = side streets (half: driveways), green = roads, blue = highways (with green: their dashed middle), grey = water. So one spot can always be told from the next, also where they touch.
-const MARK = (() => {
-  const line = c => ({ 'line-color': c }), fill = c => ({ 'fill-color': c }), none = fill('#000000'), water = '#666666';
-  return { land: { 'background-color': '#000000' }, sand: none, grass: none, park: none, gardens: none, wood: none, pitch: none, water: fill(water), canal: line(water),
-    service: line('#800000'), minor: line('#ff0000'), tertiary: line('#00ff00'), main: line('#00ff00'), highway: line('#0000ff'), lanes: line(['match', ['get', 'class'], ['motorway', 'trunk'], '#00ffff', '#00ff00']) };
-})();
-const GROUND = [FULL, `${GLSL}${COMMON}${LINES}
+const GROUND = [FULL, `${GLSL}${COMMON}${LINES}${STREETS}
 in vec2 vAt; in vec3 vRay; uniform float uFocus, uPt, uFull; uniform vec3 uBase, uLand, uWater, uShore, uGap, uRail, uSide, uWide; out vec4 color;
-const vec2 AROUND[8] = vec2[8](vec2(1., 0.), vec2(.7071, .7071), vec2(0., 1.), vec2(-.7071, .7071), vec2(-1., 0.), vec2(-.7071, -.7071), vec2(0., -1.), vec2(.7071, -.7071));
-vec4 look(vec2 at) { vec3 m = texture(uMask, at).rgb; float w = min(m.r, min(m.g, m.b)); return vec4(m - w, w * 2.5); }   // side street, road, highway, water
 void main() {
   if (vRay.z * uFocus < .02) { color = vec4(uBase, 1.); return; }   // above the horizon: nothing
   float far = 1. / vRay.z, q = far / uFull; vec2 at = (uHere + vRay.xy * far) * .25, ex = dFdx(at), ey = dFdy(at);   // in metres
-  float e = sqrt(max(dot(ex, ex), dot(ey, ey)));   // how many metres one pixel covers
-  vec3 wide = uWide * uFocus / far, sure = smoothstep(vec3(1.2), vec3(2.6), vec3(7.5, 11., 20.) / e);   // how many pixels wide roads are here. sure: 0 where they'd turn into dots
-  // A rail runs right beside a road: every pixel from where you can just reach that road. So where two roads meet, both stay open.
-  // Where a road gets thinner than the map can draw it, the average of the spots around gives one soft line instead of dashes.
-  vec2 r1 = uPixel * uPt * mix(1.6, mix(.4, 1.2, smoothstep(2., 7., wide.x)), sure.x), r2 = uPixel * uPt * mix(2., mix(.6, 2.2, smoothstep(2., 10., wide.y)), sure.y); vec4 m = look(vAt), near = m, by = m, soft = m;
-  for (int i = 0; i < 8; i++) { vec4 a = look(vAt + AROUND[i] * r1), b = look(vAt + AROUND[i] * r2); near = max(near, a); by = max(by, b); soft += a + b; }
-  soft *= .0588 * mix(.7, 1.2, uNight);
-  float wet = smoothstep(.2, .8, m.w), inside = min(m.r * 2. + m.g + m.b, 1.);
+  vec2 px = vec2(length(ex), length(ey)); float e = max(px.x, px.y);   // how many metres one pixel covers
+  vec3 wide = uWide * uFocus / far, ok = sure(e); vec4 m, near, by, soft;   // wide: how many pixels wide roads are here
+  around(vAt, uPixel * uPt * mix(1.6, mix(.4, 1.2, smoothstep(2., 7., wide.x)), ok.x), uPixel * uPt * mix(2., mix(.6, 2.2, smoothstep(2., 10., wide.y)), ok.y), m, near, by, soft);   // the rails, see STREETS
+  vec2 sea = shore(vAt, soft, px, uPixel, mix(6., 34., smoothstep(.75, 1.3, far / uFocus)), uPt * .9); float wet = sea.x; soft *= mix(.7, 1.2, uNight);
   vec3 c = mix(uBase, uLand, lines(vec3(at / 20., .5), uPt * .5).x * (1. - wet));
   c = mix(c, uWater, lines(vec3(at.y, at.y * .5 + at.x * .866, at.y * .5 - at.x * .866) / 39., uPt * .5).x * wet);   // triangles of 45 metres
-  c = mix(c, uShore, smoothstep(.3, .7, near.w) * (1. - wet) * (1. - smoothstep(5., 11., e)));
-  c = mix(c, uSide, max(near.r * sure.x, soft.r * (1. - sure.x) * .7)); c = mix(c, uRail, max(by.g * sure.y, soft.g * (1. - sure.y)));
+  c = mix(c, uShore, sea.y * (1. - smoothstep(5., 11., e)));
+  c = mix(c, uSide, max(near.r * ok.x, soft.r * (1. - ok.x) * .7)); c = mix(c, uRail, max(by.g * ok.y, soft.g * (1. - ok.y)));
   vec3 open = smoothstep(vec3(1.5), vec3(5.), wide);   // a road that's too narrow for a gap is one line
-  c = mix(c, mix(uSide, uGap, open.x), min(m.r * 2., 1.) * sure.x); c = mix(c, mix(uRail, uGap, open.y), m.g * sure.y);
-  c = mix(c, uRail, max(by.b * sure.z, soft.b * (1. - sure.z)) * (1. - m.b * sure.z)); c = mix(c, mix(uRail, uGap, open.z), m.b * sure.z);
+  c = mix(c, mix(uSide, uGap, open.x), min(m.r * 2., 1.) * ok.x); c = mix(c, mix(uRail, uGap, open.y), m.g * ok.y);
+  c = mix(c, uRail, max(by.b * ok.z, soft.b * (1. - ok.z)) * (1. - m.b * ok.z)); c = mix(c, mix(uRail, uGap, open.z), m.b * ok.z);
   c = mix(c, uSide, smoothstep(.5, 1., min(m.g, m.b)) * (1. - smoothstep(.3, .8, e)));   // the dashed middle of a highway
   color = vec4(mix(uBase, c, (1. - smoothstep(1.2, ${END - 0.1}, q)) * smoothstep(0., .15, uOpen)), 1.);
 }`];
@@ -253,14 +241,14 @@ function frame(town, all) {
 }
 // The numbers every program of this look may need.
 function dyes(town) {
-  const c = INK[town.look.night ? 'night' : 'day'], { gl, m } = town, w = gl.drawingBufferWidth, pt = w / gl.canvas.clientWidth, px = 2 ** town.map.getZoom() / 78271.517 * pt;
-  const all = { uFull: ['uniform1f', town.reach], uPt: ['uniform1f', pt], uMetre: ['uniform1f', Math.hypot(m[0], m[4]) * 2 * w], uWide: ['uniform3f', 7.5 * px, 11 * px, 14 * px], uUnder: ['uniform1i', 5], uWho: ['uniform1i', 6], uPull: ['uniform1f', pull(town)], uBehind: ['uniform1f', 0] };
+  const c = INK[town.look.night ? 'night' : 'day'], { gl, m } = town;
+  const all = { uFull: ['uniform1f', town.reach], ...points(town), uMetre: ['uniform1f', Math.hypot(m[0], m[4]) * 2 * gl.drawingBufferWidth], uUnder: ['uniform1i', 5], uWho: ['uniform1i', 6], uPull: ['uniform1f', pull(town)], uBehind: ['uniform1f', 0] };
   for (const [k, name] of Object.entries({ base: 'uBase', gap: 'uGap', rail: 'uRail', side: 'uSide', land: 'uLand', water: 'uWater', shore: 'uShore', edge: 'uEdgeInk', mesh: 'uMesh', tree: 'uTree', lit: 'uLitInk' })) all[name] = numbers(c[k]); return all;
 }
 
 export default {
-  id: 'wire', name: 'Wireframe', opening: 1400, alive: false, masks: false, leaves: ['tunnel', 'service-edge', 'minor-edge', 'tertiary-edge', 'main-edge', 'highway-edge'],
-  get map() { const night = document.documentElement.classList.contains('night'); return { ...MARK, area: { 'fill-color': night ? '#FFC52E' : '#FFB81C', 'fill-opacity': night ? 0.06 : 0.08 }, 'area-edge': { 'line-width': night ? 2 : 2.4, 'line-color': night ? '#FFC52E' : '#4A3000' } }; },
+  id: 'wire', name: 'Wireframe', opening: 1400, alive: false, masks: false, leaves: LEAVES,
+  get map() { const night = document.documentElement.classList.contains('night'); return { ...MARK, area: { 'fill-color': night ? '#FFC52E' : '#FFB81C', 'fill-opacity': night ? 0.045 : 0.08 }, 'area-edge': { 'line-width': night ? 2 : 2.4, 'line-color': night ? '#FFC52E' : '#4A3000' } }; },
   ink: {
     night: { '--condo': '#B98D78', '--nightlife': '#5D4A66', '--event': '#FFC52E', '--pill': '#04090CEE', '--pill-ink': '#F4FBFF', '--pill-line': '#3D6373AA', '--name': '#F4FBFF', '--name-halo': '#10191EE6', '--number': '#DDEBF1', '--number-halo': '#020507E6', '--arrow': '#6F8B97', '--haze': '#020507FF', '--land': '#020507' },
     day: { '--nightlife': '#BBA3E8', '--event': '#FFB81C', '--pill': '#FFFFFF', '--pill-ink': '#0B151B', '--pill-line': '#1B2A3340', '--name': '#0B151B', '--name-halo': '#FFFFFFF2', '--number': '#0B151B', '--number-halo': '#E4EAEDE6', '--arrow': '#8A9AA3', '--haze': '#E4EAEDFF', '--land': '#E4EAED' },

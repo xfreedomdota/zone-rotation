@@ -1,9 +1,9 @@
 // REAL: the town as a drone's normal camera sees it. Everything is computed: no photos, no downloads.
 // How it works: before each picture the sun looks at the town once (a shadow map), at night the street lamps are drawn into a small light picture.
 // Then ground, walls, roofs, machines, landmarks and trees are shaded once, all with the same light, haze and film curve.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=e8201ee6';
-import * as marina from './marina.js?v=e8201ee6';
-import { HEAD, KIT, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=e8201ee6';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=ead5a633';
+import * as marina from './marina.js?v=ead5a633';
+import { HEAD, KIT, MARKS, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=ead5a633';
 
 /* ---------- light, film and colours ---------- */
 
@@ -116,7 +116,8 @@ void main() {
   c = tinted(c, vPlace);
   float shut = clamp((min(hood(vAt.xy, 1.4), 70.) * vMid.z - vAt.z) / 26., 0., 1.), sun = max(dot(n, uToSun), 0.) * (1. - shade * .9);
   if (sun > 0.) sun *= sunny(vAt.xyz + vec3(0., 0., .35), 1.);
-  vec3 ambient = mix(SKY, vec3(.105, .114, .138), uNight) * (1. - .55 * shut);
+  c = mix(c, vec3(.052, .057, .066) * (.6 + .8 * g.r) * t.r * 2., .45 * uNight);   // in the dark a camera sees less difference between pale and dark roofs, and none is black
+  vec3 ambient = mix(SKY, vec3(.23, .25, .295), uNight) * (1. - .55 * shut);
   c = haze(c * (SUN * sun * (1. - uNight) + ambient), vAt.w, vAt.xy); color = vec4(film(c), 1.);
 }`];
 // Lift houses, tanks and cooling towers on the roofs.
@@ -134,7 +135,7 @@ void main() {
   else c *= mix(1., .62, step(.45, vOwn.x) * smoothstep(.3, .6, vIn.z) * mix(.5, step(.5, fract(vIn.z * 2.2)), 1. - smoothstep(.12, .4, fwidth(vIn.z) * 2.2)));   // slats
   c = tinted(c, vPlace);
   float sun = max(dot(vFace, uToSun), 0.); if (sun > 0.) sun *= sunny1(vAt.xyz + vFace * vec3(2., 2., .3));
-  color = vec4(film(haze(c * (SUN * sun * (1. - uNight) + mix(SKY * (vFace.z > .5 ? 1. : .6) * (.6 + .4 * smoothstep(0., 2., vIn.z)), vec3(.09, .098, .118), uNight)), vAt.w, vAt.xy)), 1.);
+  color = vec4(film(haze(c * (SUN * sun * (1. - uNight) + mix(SKY * (vFace.z > .5 ? 1. : .6) * (.6 + .4 * smoothstep(0., 2., vIn.z)), vec3(.2, .218, .255) * (vFace.z > .5 ? 1. : .55), uNight)), vAt.w, vAt.xy)), 1.);
 }`];
 // Landmarks with their own shape.
 const SHAPE = [`${HEAD}${HEIGHT}${FORM}${PLACE}
@@ -206,7 +207,7 @@ void main() {
 
 /* ---------- the ground ---------- */
 
-// The map draws marks instead of colours (see map: below). Red: .25 pavement, .5 lane, .66 small road, .83 highway, 1 main road. Green: sand .2, grass .35, pitch .42, wood .6, water 1. Blue: paint on the road.
+// The map draws marks instead of colours (see MARKS in camera.js). Red: .25 pavement, .5 lane, .66 small road, .83 highway, 1 main road. Green: sand .2, grass .35, pitch .42, wood .6, water 1. Blue: paint on the road.
 const GROUND = [FULL, `${HEAD}${HEIGHT}${CAMERA}${SHADOW}${HOOD}${GRAIN}
 in vec2 vAt; in vec3 vRay; uniform vec2 uHere, uPixel; uniform vec3 uEye3; uniform sampler2D uMask, uWood, uPools, uMirror; out vec4 color;
 void main() {
@@ -369,18 +370,11 @@ function choose({ front, top, m2, kind, ridge, row }, r) {
 
 /* ---------- the look ---------- */
 
-const PX = 78271.517, link = v => ['case', ['==', ['get', 'ramp'], 1], v * 0.62, v], wide = (m, min) => ['interpolate', ['exponential', 2], ['zoom'], 11, link(min * 0.5), 14, link(Math.max(min, m * 2 ** 14 / PX)), 20, link(m * 2 ** 20 / PX)];   // m metres wide, never thinner than min
-const road = (code, m, min) => ({ 'line-color': code, 'line-width': wide(m, min) });
 let own = null;   // what prepare() made
 
 export default {
   id: 'real', name: 'Real', masks: false, opening: 1200, alive: false, leaves: ['tunnel'],
-  // The map paints numbers for GROUND, not colours.
-  map: {
-    land: { 'background-color': '#000000' }, sand: { 'fill-color': '#003300' }, grass: { 'fill-color': '#005900' }, park: { 'fill-color': '#005900' }, gardens: { 'fill-color': '#005900' }, wood: { 'fill-color': '#009900' }, pitch: { 'fill-color': '#006b00' }, water: { 'fill-color': '#00ff00' }, canal: { 'line-color': '#00ff00' },
-    'service-edge': road('#800000', 4.5, 0.5), 'minor-edge': road('#400000', 11.5, 1.4), 'tertiary-edge': road('#400000', 15, 2.2), 'main-edge': road('#400000', 18.5, 3.2), 'highway-edge': road('#d400ff', 16.4, 3.4),
-    service: road('#800000', 4.5, 0.5), minor: road('#a80000', 7.5, 1), tertiary: road('#ff0000', 10, 1.7), main: road('#ff0000', 13, 2.5), highway: road('#d40000', 15.4, 3),
-    lanes: { 'line-color': '#ff00ff', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 15, 0.42, 16.5, 0.66, 19, 2.6], 'line-dasharray': [8, 9] }, get area() { return { 'fill-opacity': document.documentElement.classList.contains('night') ? 0.015 : 0.07 }; },   // the ground of an event: hardly any yellow, over dark ground it turns brown
+  map: { ...MARKS, get area() { return { 'fill-opacity': document.documentElement.classList.contains('night') ? 0.015 : 0.07 }; },  // the ground of an event: hardly any yellow, over dark ground it turns brown
   },
   ink: {
     day: { '--nightlife': '#BBA3E8', '--event': '#FFB81C', '--arrow': '#dfe0db', '--name': '#26313a', '--name-halo': '#ffffffeb' },

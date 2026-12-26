@@ -1,6 +1,6 @@
 // What REAL and HEAT share: one table with a character for every building, the shadows of the sun as a real shadow map,
 // street lamps along the real roads, and pictures that are made once at the start (walls, roofs, tree tops, grain). Nothing is downloaded.
-import { GLSL } from '../base.js?v=e8201ee6';
+import { GLSL } from '../base.js?v=ead5a633';
 
 export const HEAD = `${GLSL}precision highp sampler2DArray; precision highp sampler2DShadow;\n`;
 export const dice = (a, b = 0) => { let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x51f15e, 0xc2b2ae35); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; x = Math.imul(x, 0x297a2d39); x ^= x >>> 15; return (x >>> 0) / 4294967296; };
@@ -178,3 +178,15 @@ export class Lamps {
   }
   draw() { const { gl } = this.town; if (!this.count) return; gl.bindVertexArray(this.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.count); }
 }
+
+/* ---------- the map as marks ---------- */
+
+// The map paints numbers instead of colours, and the ground of a look reads them. Red: .25 pavement, .5 lane, .66 small road, .83 highway, 1 main road. Green: sand .2, grass .35, pitch .42, wood .6, water 1. Blue: paint on the road.
+const PX = 78271.517, link = v => ['case', ['==', ['get', 'ramp'], 1], v * 0.62, v], wide = (m, min) => ['interpolate', ['exponential', 2], ['zoom'], 11, link(min * 0.5), 14, link(Math.max(min, m * 2 ** 14 / PX)), 20, link(m * 2 ** 20 / PX)];   // m metres wide, never thinner than min
+const road = (code, m, min) => ({ 'line-color': code, 'line-width': wide(m, min) });
+export const MARKS = {
+  land: { 'background-color': '#000000' }, sand: { 'fill-color': '#003300' }, grass: { 'fill-color': '#005900' }, park: { 'fill-color': '#005900' }, gardens: { 'fill-color': '#005900' }, wood: { 'fill-color': '#009900' }, pitch: { 'fill-color': '#006b00' }, water: { 'fill-color': '#00ff00' }, canal: { 'line-color': '#00ff00' },
+  'service-edge': road('#800000', 4.5, 0.5), 'minor-edge': road('#400000', 11.5, 1.4), 'tertiary-edge': road('#400000', 15, 2.2), 'main-edge': road('#400000', 18.5, 3.2), 'highway-edge': road('#d400ff', 16.4, 3.4),
+  service: road('#800000', 4.5, 0.5), minor: road('#a80000', 7.5, 1), tertiary: road('#ff0000', 10, 1.7), main: road('#ff0000', 13, 2.5), highway: road('#d40000', 15.4, 3),
+  lanes: { 'line-color': '#ff00ff', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 15, 0.42, 16.5, 0.66, 19, 2.6], 'line-dasharray': [8, 9] },
+};
