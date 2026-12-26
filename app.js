@@ -1,11 +1,11 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=a9fa6e32';
-import * as N from './screen-logic.js?v=a9fa6e32';
-import * as C from './closures.js?v=a9fa6e32';
-import { ICONS } from './labels.js?v=a9fa6e32';   // the same icons as on the map
-import { slider } from './slide.js?v=a9fa6e32';
-import { newest } from './fresh.js?v=a9fa6e32';
+import * as Z from './logic.js?v=bbc8c30a';
+import * as N from './screen-logic.js?v=bbc8c30a';
+import * as C from './closures.js?v=bbc8c30a';
+import { ICONS } from './labels.js?v=bbc8c30a';   // the same icons as on the map
+import { slider } from './slide.js?v=bbc8c30a';
+import { newest } from './fresh.js?v=bbc8c30a';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -108,7 +108,7 @@ const loadPlaces = async () => {
   places = N.cleanPlaces(await r.json()); city?.setPlaces(places); draw();
 };
 // The look: what the town is made of. You pick it in the filter, and it's remembered. The looks are made in lab/briefing, one file each. Standard needs none.
-const LOOKS = new Map([['plain', 'Standard'], ['light', 'Hologram'], ['real', 'Photorealistic']]);
+const LOOKS = new Map([['plain', 'Standard'], ['light', 'Hologram'], ['wire', 'Wireframe'], ['real', 'Photorealistic']]);
 const linked = new URLSearchParams(location.search).get('look');   // ?look=light: from the page with all the looks
 if (LOOKS.has(linked)) { save('zone-look', linked); history.replaceState(null, '', location.pathname); }
 let lookId = LOOKS.has(saved('zone-look')) ? saved('zone-look') : 'plain', look = null, worn = null, inked = [];
@@ -117,7 +117,7 @@ for (const [id, name] of LOOKS) { const b = el('button', name, 'plain'); b.type 
 async function pickLook(id) {
   const before = lookId; lookId = id; drawLooks(); const b = [...$('looks').children].find(b => b.value === id); b.setAttribute('aria-busy', 'true');
   try {
-    const next = id === 'plain' ? null : (await import(`./looks/looks/${id}.js?v=a9fa6e32`)).default;
+    const next = id === 'plain' ? null : (await import(`./looks/looks/${id}.js?v=bbc8c30a`)).default;
     await city.ready; if (next) await city.town?.getReady(next);   // the old look stays until the new one is ready
     if (lookId !== id) return;   // another one was tapped in the meantime
     save('zone-look', id); look = next; dress(page.classList.contains('night'), false);
@@ -135,7 +135,7 @@ function dress(night, quiet = true) {
   worn = key; city.wear(look, quiet);
 }
 async function openMap() {
-  const file = import('./looks/map.js?v=a9fa6e32'); file.catch(() => {});
+  const file = import('./looks/map.js?v=bbc8c30a'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
   try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks, { ownGround: false }); } catch { /* same as no map */ }
@@ -358,7 +358,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=a9fa6e32').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=bbc8c30a').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };

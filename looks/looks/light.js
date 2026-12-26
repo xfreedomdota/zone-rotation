@@ -6,8 +6,8 @@
 //   before  who stands in front at every pixel (sheet "who"), for the back edges
 //   ground  plate, grid, roads, water and the round rim, from marks the map leaves behind (see MARK)
 //   draw    copy of the ground > walls, roofs, landmarks > back edges > roof lines > trees > the light on the rim
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=a9fa6e32';
-import * as marina from './marina.js?v=a9fa6e32';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=bbc8c30a';
+import * as marina from './marina.js?v=bbc8c30a';
 
 const INK = {   // the colours of the look, night and day
   night: { room: '#04070C', plate: '#0B1C28', grid: '#173746', skin: '#8FC7DA', line: '#D5F1FA', road: '#5C6B73', edge: '#DCEAF0', fast: '#525F68', lane: '#F2F6F8', water: '#04090F', shore: '#2C6A82', tree: '#5FAE97' },

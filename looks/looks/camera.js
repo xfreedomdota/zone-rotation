@@ -1,6 +1,6 @@
 // What REAL and HEAT share: one table with a character for every building, the shadows of the sun as a real shadow map,
 // street lamps along the real roads, and pictures that are made once at the start (walls, roofs, tree tops, grain). Nothing is downloaded.
-import { GLSL } from '../base.js?v=a9fa6e32';
+import { GLSL } from '../base.js?v=bbc8c30a';
 
 export const HEAD = `${GLSL}precision highp sampler2DArray; precision highp sampler2DShadow;\n`;
 export const dice = (a, b = 0) => { let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x51f15e, 0xc2b2ae35); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; x = Math.imul(x, 0x297a2d39); x ^= x >>> 15; return (x >>> 0) / 4294967296; };
@@ -74,12 +74,12 @@ export function characters(town, gl, choose) {
   gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); return t;
 }
 export const KIT = 'uniform usampler2D uKit; uvec4 kit(uint id) { return texelFetch(uKit, ivec2(id & 255u, id >> 8), 0); }\n';
-// The colour of a place that's open now, and how strongly it shows: 0 = plain or closed, about .5 = open, .85 = an event.
+// The colour of a place that's open now, and how strongly it shows: 0 = plain or closed, about .5 = open, .85 = an event. Below 0 = a condo: those only get their colour on the roof line.
 export const PLACE = `uniform sampler2D uKinds; uniform vec4 uEvent; uniform float uLit[24];
 vec4 place(uvec4 look) {
   if (uLit[look.y & 255u] > 0.) return vec4(uEvent.rgb, .85);
   vec4 a = texelFetch(uKinds, ivec2(look.x & 255u, 0), 0); if (a.a == 0.) a = texelFetch(uKinds, ivec2(look.x >> 8, 0), 0);
-  return vec4(a.rgb, a.a * .6);
+  return vec4(a.rgb, abs(a.a - .5) < .03 ? -1. : a.a * .6);
 }\n`;
 
 /* ---------- drawing ---------- */
