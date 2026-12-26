@@ -1,9 +1,9 @@
 // The map: ground and roads (MapLibre with free OpenFreeMap tiles), the 3D town (town3d.js), the names (labels.js)
 // and the camera, which follows you like a car's navigation: tilted, looking the way you drive.
-import { Town, hex } from './town3d.js?v=4463406f';
-import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=4463406f';
-import { cutOut } from './edge.js?v=4463406f';
-import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=4463406f';
+import { Town, hex } from './town3d.js?v=9baf62d1';
+import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=9baf62d1';
+import { cutOut } from './edge.js?v=9baf62d1';
+import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=9baf62d1';
 
 const HOLD = 30000;                     // after a touch, the map waits this long before it follows you again
 const START = { lng: 103.8545, lat: 1.2895 };   // Marina Bay, until the phone knows where you are
@@ -268,7 +268,7 @@ export async function setupMap(box, places = [], hooks = {}, { ground = null } =
   /* Camera */
   let drawn = false;
   map.once('idle', () => { drawn = true; });
-  let mode = 'near', tilted = true, following = true, busy = 0, back = 0, me = null, leg = null, turn = 0, close = 16.7, frame = 0, last = 0, fitted = 0, token = 0;
+  let mode = 'near', tilted = true, following = true, busy = 0, back = 0, me = null, leg = null, turn = 0, close = 16.7, pace = 0, frame = 0, last = 0, fitted = 0, token = 0;
   const tell = () => { if (labels) labels.driving = following && tilted && mode === 'near'; hooks.state?.({ following, view: mode, tilt: tilted }); };
   // The part of the map you can see, in pixels from its top left corner. null: all of it. It's less only while the list slides over the map, see stretch().
   let win = null, goal = null;   // goal: where that is going to
@@ -311,7 +311,9 @@ export async function setupMap(box, places = [], hooks = {}, { ground = null } =
     if (labels) { const [x, y] = town.steps(at.lng, at.lat); labels.me = { x, y, heading }; town.me = [x, y]; }
     let still = at.done;
     if (following && !busy && !cut && !pressing() && mode === 'near') {
-      const ease = 1 - Math.exp(-dt / 700), off_ = heading == null ? 0 : shortest(heading - turn), goal = me?.speed > 14 ? 16.2 : me?.speed > 8 ? 16.5 : 16.7;   // from 50 km/h and from 30 km/h you see a bit further
+      const ease = 1 - Math.exp(-dt / 700), off_ = heading == null ? 0 : shortest(heading - turn), v = me?.speed ?? 0;
+      pace = v > (pace > 1 ? 11 : 14) ? 2 : v > (pace ? 6 : 8) ? 1 : 0;   // from 30 and from 50 km/h you see a bit further. It comes closer again only once you're clearly slower, so the map doesn't go to and fro
+      const goal = [16.7, 16.5, 16.2][pace];
       turn += off_ * ease; close += (goal - close) * ease * 0.6;
       still &&= Math.abs(off_) < 0.4 && Math.abs(goal - close) < 0.01;
       map.jumpTo(camera(at));

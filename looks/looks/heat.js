@@ -2,9 +2,9 @@
 // At night warm is light, by day warm is dark: real heat cameras have both.
 // How it works: ground, walls, roofs, machines, landmarks and trees only say how warm they are. view() turns that into grey, or into the colour of a place that's open.
 // At the end the whole picture goes through LENS once: a bit soft, with a thin ring around hot things, as in a real one.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=4463406f';
-import * as marina from './marina.js?v=4463406f';
-import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=4463406f';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=9baf62d1';
+import * as marina from './marina.js?v=9baf62d1';
+import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=9baf62d1';
 
 const CAMERA = `
 uniform vec4 uFar; uniform float uOpen, uNight;
@@ -46,7 +46,8 @@ void main() {
   h = mix(h, mix(.17 + .12 * r, .13 + .17 * r, uNight) + .45 * rise, glass);
   if (vFront == 4u) h = mix(h, mix(.42, .56, uNight), box(f.y, .36, .9, w.y));   // between the floors of a car park the engines keep it warm
   if (vFront < 2u) h = mix(h, .92, box(f.x, .86, 1., w.x * .7) * box(f.y, .06, .3, w.y * .7) * step(.8, r) * (1. - small));   // cooling machines outside a window
-  color = vec4(view(h, vec4(vPlace.rgb, max(vPlace.a, 0.)), vMore.z), 1.);
+  float top_ = 1. - smoothstep(.9, 1.3 + fwidth(vMore.y), vMore.y); bool event = vPlace.a > .8; if (event) h = max(h, .72); else if (vPlace.a > .3) h = mix(h, .9, top_);   // an open place has a warm edge along its roof
+  color = vec4(view(h, vec4(vPlace.rgb, max(vPlace.a, 0.)), vMore.z), 1.); if (event) color.rgb *= 1. - .75 * top_ - .22 * glass;   // an event has a dark one and dark windows, so it keeps its shape
 }`];
 const ROOF = [`${HEAD}${HEIGHT}${SOLID}${GROUP}${PLACE}
 layout(location=0) in uvec4 aCorner; out vec4 vAt; flat out float vOwn; flat out vec4 vPlace; flat out float vDown;
@@ -62,7 +63,7 @@ void main() {   // cold at night, by day heated by the sun, each its own. Here a
   vec2 q = p / 6.5 + vOwn * 9., c = floor(q); float w = max(fwidth(q.x) + fwidth(q.y), .02), r = hash(c); h = mix(h, .9, (1. - smoothstep(.09 - w * .6, .09 + w * .6, length(fract(q) - .3 - .4 * vec2(hash(c + 3.1), hash(c + 7.7))))) * step(.86, r) * step(.985, n.z) * (1. - smoothstep(.12, .3, w)));
   color = vec4(view(h, vec4(vPlace.rgb, max(vPlace.a, 0.)), vAt.w), 1.);
 }`];
-// Machines on the roofs: the hottest things in town. They also carry the colour of a condo.
+// Machines on the roofs: a lukewarm box with hot fans, on an open place the whole box is hot. They also carry the colour of a condo.
 const BOX = [`${HEAD}${HEIGHT}${SOLID}${GROUP}${PLACE}
 layout(location=0) in vec3 aShape; layout(location=1) in vec3 aFace; layout(location=2) in uvec4 aBox; out vec3 vIn; flat out vec2 vOwn; flat out vec4 vPlace; out float vFar;
 void main() {
@@ -72,7 +73,7 @@ void main() {
 in vec3 vIn; flat in vec2 vOwn; flat in vec4 vPlace; in float vFar; out vec4 color;
 void main() {
   float on = step(.16, vOwn.x), w = fwidth(vIn.x) + fwidth(vIn.y); vec2 q = abs(fract(vIn.xy / 2.6 + .5) - .5) * 2.6;
-  float h = vOwn.y > .5 ? .97 - .2 * smoothstep(.75 - w, 1.05 + w, length(q)) * (1. - smoothstep(.5, 1.4, w)) : .72 + .2 * vIn.z; h = mix(.34, h - .1 * fract(vOwn.x * 7.3), on);
+  float h = vOwn.y > .5 ? .97 - .2 * smoothstep(.75 - w, 1.05 + w, length(q)) * (1. - smoothstep(.5, 1.4, w)) : .72 + .2 * vIn.z, fan = mix(1. - smoothstep(.62 - w, .85 + w, length(q)), .3, smoothstep(.5, 1.4, w)); if (vPlace.a < .3) h = vOwn.y > .5 ? mix(.42, .9, fan) : .44 + .08 * vIn.z; h = mix(.34, h - .1 * fract(vOwn.x * 7.3), on);
   color = vec4(view(h, vec4(vPlace.rgb, vPlace.a < 0. ? .53 : vPlace.a), vFar), 1.);
 }`];
 const SHAPE = [`${HEAD}${HEIGHT}${FORM}${PLACE} layout(location=1) in vec4 aFace; layout(location=2) in uint aStuff; uniform uvec4 uLook; out vec4 vAt; out vec3 vFace; flat out uint vStuff; flat out vec4 vPlace;
@@ -80,17 +81,17 @@ void main() { vec3 p = form(); vec2 at = uMid.xy + p.xy * 4.; gl_Position = uMat
 in vec4 vAt; in vec3 vFace; flat in uint vStuff; flat in vec4 vPlace; uniform vec3 uEye3; out vec4 color;
 void main() {   // landmarks: smooth and warm at the foot
   vec3 n = normalize(vFace); if (dot(n, vec3((uEye3.xy - vAt.xy) * .25, uEye3.z - vAt.z)) < 0.) n = -n;
-  float h = mix(.3 + .14 * n.z, .36 - .1 * n.z, uNight) + mix(.2, .32, uNight) * exp(-vAt.z / 6.) + .09 * dot(n.xy, vec2(-.92, .39)) + .06 * (grain(vAt.xy / 170.).r - .5); if (vStuff == 2u || vStuff == 6u) h -= .12; if (vStuff == 5u) h = .2; if (vStuff == 4u) h += .2;
-  color = vec4(view(h, vec4(vPlace.rgb, max(vPlace.a, 0.)), vAt.w), 1.);
+  float h = mix(.3 + .14 * n.z, .36 - .1 * n.z, uNight) + mix(.2, .32, uNight) * exp(-vAt.z / 6.) + .09 * dot(n.xy, vec2(-.92, .39)) + .06 * (grain(vAt.xy / 170.).r - .5); if (vStuff == 2u || vStuff == 6u) h -= .12; if (vStuff == 5u) h = .2; if (vStuff == 4u) h += .2; bool event = vPlace.a > .8; if (event) h = max(h, .72);
+  color = vec4(view(h, vec4(vPlace.rgb, max(vPlace.a, 0.)), vAt.w), 1.); if (event) color.rgb *= (vStuff == 2u || vStuff == 6u ? .72 : 1.) * (.86 + .14 * dot(n, vec3(-.6, .25, .76)));
 }`];
-const SANDS = [`${HEAD}${HEIGHT}${marina.SANDS}${PLACE} out vec4 vAt; out vec3 vFace, vSpot; flat out vec4 vPlace;
-void main() { vec3 p = sands(); vec2 at = uMid.xy + p.xy * 4.; gl_Position = uMatrix * vec4(at, p.z, 1.); vAt = vec4(at, p.z, gl_Position.w); vFace = aFace; vSpot = vec3(aSpot.x, aSpot.z < 3.5 ? p.z : aSpot.y, aSpot.z); vPlace = place(uLook); }`, `${HEAD}${CAMERA}${GRAIN}
-in vec4 vAt; in vec3 vFace, vSpot; flat in vec4 vPlace; uniform vec3 uEye3; out vec4 color;
+const SANDS = [`${HEAD}${HEIGHT}${marina.SANDS}${PLACE} out vec4 vAt; out vec3 vFace, vSpot; flat out vec4 vPlace; flat out float vTop;
+void main() { vec3 p = sands(); vTop = press(203.) * uDown; vec2 at = uMid.xy + p.xy * 4.; gl_Position = uMatrix * vec4(at, p.z, 1.); vAt = vec4(at, p.z, gl_Position.w); vFace = aFace; vSpot = vec3(aSpot.x, aSpot.z < 3.5 ? p.z : aSpot.y, aSpot.z); vPlace = place(uLook); }`, `${HEAD}${CAMERA}${GRAIN}
+in vec4 vAt; in vec3 vFace, vSpot; flat in vec4 vPlace; flat in float vTop; uniform vec3 uEye3; out vec4 color;
 void main() {   // Marina Bay Sands: warm floors between cold glass, a warm hull, a cool garden and a heated pool on top
   vec3 n = normalize(vFace); if (dot(n, vec3((uEye3.xy - vAt.xy) * .25, uEye3.z - vAt.z)) < 0.) n = -n; float part = floor(vSpot.z + .5), rise = exp(-vAt.z / 5.); vec2 q = vSpot.xy / vec2(4., 4.4), f = fract(q), w = max(fwidth(q), vec2(.05)); vec4 g = grain(vSpot.xy / 60.);
   float h = mix(.4 + .18 * rise, .42 + .28 * rise, uNight) + .1 * dot(n.xy, vec2(-.92, .39));
   if (part < 1.5 || part == 3.) h = mix(h, mix(.2, .2, uNight) + .12 * (hash(floor(q)) - .5) * (1. - smoothstep(.3, .8, max(w.x, w.y))) + .3 * rise, box(f.y, .3, .92, w.y) * (part == 1. ? .8 : 1.));
-  if (part == 4.) h = mix(.34, .46, uNight) + .08 * (g.r - .5) - .06 * n.z; if (part == 5.) h = mix(.5, .2, uNight) + .16 * (g.g - .5); if (part == 6.) h = mix(.12, .66, uNight); if (part == 7.) h = mix(.6, .3, uNight) + .5 * step(.3, n.z) * step(.4, g.b) * .6;
+  if (part == 4.) { h = mix(.34, .46, uNight) + .08 * (g.r - .5) - .06 * n.z; if (vPlace.a > .3) h = mix(h, .9, smoothstep(vTop - 1.6, vTop - 1.1, vAt.z)); } if (part == 5.) h = mix(.5, .2, uNight) + .16 * (g.g - .5); if (part == 6.) h = mix(.12, .66, uNight); if (part == 7.) h = mix(.6, .3, uNight) + .5 * step(.3, n.z) * step(.4, g.b) * .6;
   color = vec4(view(h, vec4(vPlace.rgb, max(vPlace.a, 0.)), vAt.w), 1.);
 }`];
 
@@ -105,7 +106,7 @@ void main() {   // flat pictures that always face you
 in vec3 vUv; in float vFar; flat in float vOwn; uniform sampler2DArray uLeaves; uniform sampler2D uMask; uniform vec2 uPixel; out vec4 color;
 void main() {
   vec4 t = texture(uLeaves, vUv); float a = clamp((t.a - .5) / max(fwidth(t.a), .02) + .5, 0., 1.); vec3 under = texture(uMask, gl_FragCoord.xy * uPixel).rgb; a *= 1. - .9 * smoothstep(.36, .5, min(under.r, under.g) - under.b); if (a < .02) discard;   // the line around an event shows through
-  float up = (t.g - .5) * 2.; color = vec4(view(mix(.12 + .06 * vOwn - .05 * up, .29 + .1 * vOwn - .1 * up, uNight) + .34 * (t.b - .55) * mix(-.7, 1., uNight), vec4(0.), vFar), a);   // the top gives its heat to the sky, inside it stays warm
+  float up = (t.g - .5) * 2.; color = vec4(view(mix(.12 + .06 * vOwn - .05 * up, .29 + .1 * vOwn - .1 * up, uNight) + .15 * (t.b - .55) * mix(-.7, 1., uNight), vec4(0.), vFar), a);   // the top gives its heat to the sky, inside it stays warm
 }`];
 const GROUND = [FULL, `${HEAD}${HEIGHT}${HOOD}${CAMERA}${GRAIN}
 in vec2 vAt; in vec3 vRay; uniform vec2 uHere; uniform sampler2D uMask, uWood; out vec4 color;
@@ -115,8 +116,8 @@ void main() {
   float blur = log2(max(max(fwidth(at.x), fwidth(at.y)) / 20., 1.)), near = hood(at, max(blur, 1.1)) * low(far), apron = hood(at, max(blur, 2.2)) + 2. * mid.g, lawn = 1. - smoothstep(2.6, 3.6, apron);
   float calm = 1. - smoothstep(.02, .08, fwidth(m.g)), green = max(lawn, smoothstep(.1, .3, m.g)), water = smoothstep(.62, .95, m.g), side = smoothstep(.02, .24, m.r), soft_ = clamp(fwidth(m.r) * .5, .06, .22);
   float road = smoothstep(.4 - soft_, .4 + soft_, m.r), main = smoothstep(.7, .8, m.r), high = main * (1. - smoothstep(.86, .95, m.r));
-  float grass = mix(.2, .17, uNight), tar = mix(mix(.7, .45, uNight), mix(.8, .6, uNight), main); tar = mix(tar, mix(.88, .74, uNight), high);
-  float h = mix(mix(.27, .24, uNight), grass, green) + .07 * (slow.r - .5) + .05 * (mid.r - .5); h = mix(h, mix(.3, .3, uNight), side);
+  float grass = mix(.2, .17, uNight), tar = mix(mix(.7, .52, uNight), mix(.8, .72, uNight), main); tar = mix(tar, .88, high);
+  float h = mix(mix(.27, .2, uNight), grass, green) + .07 * (slow.r - .5) + .05 * (mid.r - .5); h = mix(h, mix(.3, .3, uNight), side);
   h = mix(h, mix(.14, .29, uNight), within(at) * smoothstep(.05, .5, textureLod(uWood, at / uTownSize, max(blur - 1., 1.6)).r) * (1. - side) * .8);   // under trees
   h += .1 * (1. - exp(-near / 7.)) * (1. - road);   // walls warm the ground at their foot
   h = mix(h, tar + .05 * (mid.g - .5) + .05 * (slow.g - .5) - .2 * m.b * high, road); h = mix(h, .035 + .02 * (slow.r - .5), water);
