@@ -6,8 +6,8 @@
 //   before  who stands in front at every pixel (sheet "who"), for the back edges
 //   ground  plate, grid, roads, water and the round rim, from marks the map leaves behind (see MARK)
 //   draw    the rim > copy of the ground > walls, roofs, landmarks, trees > back edges > roof lines > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=ead5a633';
-import * as marina from './marina.js?v=ead5a633';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=bbf8939d';
+import * as marina from './marina.js?v=bbf8939d';
 
 const INK = {   // the colours of the look, night and day
   night: { room: '#04070C', plate: '#0B1C28', grid: '#173746', skin: '#8FC7DA', line: '#D5F1FA', road: '#5C6B73', edge: '#DCEAF0', fast: '#47545C', lane: '#FFFFFF', water: '#04090F', shore: '#2C6A82', tree: '#5FAE97' },
@@ -81,7 +81,8 @@ void main() {
   c = mix(mix(c, uWater, wet), uShore, bank);
   c = mix(c, uEdge2, max(edge.x * .5, edge.y * .62) * calm * run);
   c = mix(c, mix(uPlate, uRoad, .72 * calm), body.x * run); c = mix(c, mix(uPlate, uRoad, calm), body.y * run);
-  c = mix(c, uLane, edge.z * mix(1., .8, smoothstep(.9, 2.7, q)) * run); c = mix(c, mix(uPlate, uFast, mix(1., .8, smoothstep(.9, 2.7, q))), body.z * run);
+  c = mix(c, uLane, edge.z * mix(1., .35, body.y) * mix(1., .8, smoothstep(.9, 2.7, q)) * run);   // calmer where it lies on a road: ramps into a tunnel would look like loops
+  c = mix(c, mix(uPlate, uFast, mix(1., .8, smoothstep(.9, 2.7, q))), body.z * run);
   c = mix(c, uLane, smoothstep(.5, 1., min(m.y, m.z)) * (1. - smoothstep(.3, .8, e)) * run);   // the dashed middle of a highway
   c = mix(c, uLine, front * top * .7);
   color = vec4(c, 1.);

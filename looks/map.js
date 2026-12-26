@@ -1,10 +1,10 @@
 // A COPY of ../../map.js for the mock-ups, so the app itself doesn't change. New here: masks() and city.wear(look).
 // The map: ground and roads (MapLibre with free OpenFreeMap tiles), the 3D town (town3d.js), the names (labels.js)
 // and the camera, which follows you like a car's navigation: tilted, looking the way you drive.
-import { Town, hex } from './base.js?v=ead5a633';
-import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=ead5a633';
-import { cutOut } from './edge.js?v=ead5a633';
-import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=ead5a633';
+import { Town, hex } from './base.js?v=bbf8939d';
+import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=bbf8939d';
+import { cutOut } from './edge.js?v=bbf8939d';
+import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=bbf8939d';
 
 const OWN_GROUND = false;                // the ground's tiles are packed with this page. false: from OpenFreeMap, like in the app
 const HOLD = 30000;                     // after a touch, the map waits this long before it follows you again

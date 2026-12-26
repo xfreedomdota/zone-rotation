@@ -2,9 +2,9 @@
 // At night warm is light, by day warm is dark: real heat cameras have both.
 // How it works: ground, walls, roofs, machines, landmarks and trees only say how warm they are. view() turns that into grey, or into the colour of a place that's open.
 // At the end the whole picture goes through LENS once: a bit soft, with a thin ring around hot things, as in a real one.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=ead5a633';
-import * as marina from './marina.js?v=ead5a633';
-import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=ead5a633';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD } from '../base.js?v=bbf8939d';
+import * as marina from './marina.js?v=bbf8939d';
+import { HEAD, MARKS, PLACE, crowns, facing, grain, put, trees } from './camera.js?v=bbf8939d';
 
 const CAMERA = `
 uniform vec4 uFar; uniform float uOpen, uNight;
