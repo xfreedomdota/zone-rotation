@@ -1,10 +1,10 @@
 // A COPY of ../../map.js for the mock-ups, so the app itself doesn't change. New here: masks() and city.wear(look).
 // The map: ground and roads (MapLibre with free OpenFreeMap tiles), the 3D town (town3d.js), the names (labels.js)
 // and the camera, which follows you like a car's navigation: tilted, looking the way you drive.
-import { Town, hex } from './base.js?v=701b8a66';
-import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=701b8a66';
-import { cutOut } from './edge.js?v=701b8a66';
-import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=701b8a66';
+import { Town, hex } from './base.js?v=a9fa6e32';
+import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=a9fa6e32';
+import { cutOut } from './edge.js?v=a9fa6e32';
+import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=a9fa6e32';
 
 const OWN_GROUND = false;                // the ground's tiles are packed with this page. false: from OpenFreeMap, like in the app
 const HOLD = 30000;                     // after a touch, the map waits this long before it follows you again
@@ -88,14 +88,14 @@ const unseen = (id, look) => /^(elsewhere)$/.test(id) && !!look || !!look?.masks
 
 /* ---------- the map ---------- */
 
-export async function setupMap(box, places = [], hooks = {}) {
+export async function setupMap(box, places = [], hooks = {}, { ownGround = OWN_GROUND } = {}) {
   const lib = window.maplibregl;
   if (!lib) return null;
   const css = () => { const s = getComputedStyle(document.documentElement); return n => s.getPropertyValue(n).trim(); };
   let c = css(), map;
   // Our own ground: its tiles are packed in two files: the town, and what you see around it or from very far away. The second one is only fetched once you look there.
   const read = (file, how) => keepTrying(async () => { const r = await fetch(new URL(`ground/${file}`, import.meta.url)); if (!r.ok) throw new Error(r.status); return r[how](); });
-  const index = OWN_GROUND && read('index.json', 'json'), packs = [];
+  const index = ownGround && read('index.json', 'json'), packs = [];
   lib.addProtocol('ground', async ({ url }) => {
     const at = (await index)[url.slice('ground://'.length)];
     if (!at) return { data: new ArrayBuffer(0) };
@@ -106,7 +106,7 @@ export async function setupMap(box, places = [], hooks = {}) {
     map = new lib.Map({
       container: box, ...OPENING, maxPitch: 72, minZoom: 10.5, maxZoom: 19, pixelRatio: Math.min(2, window.devicePixelRatio || 1),
       canvasContextAttributes: { antialias: true, powerPreference: 'high-performance' }, attributionControl: false, fadeDuration: 300, dragRotate: true, maxBounds: [[103.55, 1.13], [104.15, 1.52]],
-      style: { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { town: OWN_GROUND ? { type: 'vector', tiles: ['ground://{z}/{x}/{y}'], minzoom: 10, maxzoom: 14 } : { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, areas: { type: 'geojson', data: nothing }, rain: { type: 'geojson', data: nothing }, closed: { type: 'geojson', data: nothing } }, layers: layers(c) },
+      style: { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: { town: ownGround ? { type: 'vector', tiles: ['ground://{z}/{x}/{y}'], minzoom: 10, maxzoom: 14 } : { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, areas: { type: 'geojson', data: nothing }, rain: { type: 'geojson', data: nothing }, closed: { type: 'geojson', data: nothing } }, layers: layers(c) },
     });
   } catch { return null; }   // no 3D graphics on this phone
   await new Promise(ok => { if (map.isStyleLoaded()) ok(); else map.once('styledata', ok); });

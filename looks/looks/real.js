@@ -1,8 +1,9 @@
 // REAL: the town as a drone's normal camera sees it. Everything is computed: no photos, no downloads.
 // How it works: before each picture the sun looks at the town once (a shadow map), at night the street lamps are drawn into a small light picture.
 // Then ground, walls, roofs, machines, landmarks and trees are shaded once, all with the same light, haze and film curve.
-import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=701b8a66';
-import { HEAD, KIT, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=701b8a66';
+import { HEIGHT, SOLID, GROUP, EDGE, FORM, FULL, HOOD, COMMON } from '../base.js?v=a9fa6e32';
+import * as marina from './marina.js?v=a9fa6e32';
+import { HEAD, KIT, PLACE, SHADOW, Lamps, Sun, canvas, characters, crowns, dice, facing, grain, hills, layers, pick, put, split, sunView, trees, walls } from './camera.js?v=a9fa6e32';
 
 /* ---------- light, film and colours ---------- */
 
@@ -21,13 +22,13 @@ const vec3 SUN = ${v3(SUN)}, SKY = ${v3(SKY)};
 uniform vec4 uFar; uniform float uOpen, uNight; uniform vec2 uMe;
 vec3 film(vec3 x) { x *= 1.3; x = (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); return mix(vec3(.022, .026, .032), vec3(.975, .97, .955), pow(clamp(x, 0., 1.), vec3(1. / 2.2))); }
 vec3 mist() { return mix(${glow('#c6d2db')}, ${glow('#222a34')}, uNight); }
-// The air between you and it: a little from the middle of the picture on, everything at the far end. At the opening it clears from the driver outwards.
+float unseen(vec2 at) { if (uOpen >= 1.) return 0.; float r = length(at - uMe) * .25, edge = uOpen * uOpen * 5200.; return smoothstep(edge * .45 - 60., edge + 20., r) * (1. - smoothstep(.85, 1., uOpen)); }   // at the opening the haze clears from the driver outwards
+// The air between you and it: a little from the middle of the picture on, everything at the far end.
 vec3 haze(vec3 c, float d, vec2 at) {
   float k = 1. - (1. - .42 * (1. - exp(-pow(d / (uFocus * 3.1), 2.2)))) * (1. - smoothstep(uFar.x * 1.6, uFar.z * .96, d));
-  if (uOpen < 1.) { float r = length(at - uMe) * .25, edge = uOpen * uOpen * 5200.; k = max(k, smoothstep(edge * .45 - 60., edge + 20., r) * (1. - smoothstep(.85, 1., uOpen))); }
-  return mix(c, mist(), k);
+  return mix(c, mist(), max(k, unseen(at)));
 }
-vec3 tinted(vec3 c, vec4 place) { return mix(c, pow(place.rgb, vec3(2.2)) * (.16 + 1.9 * min(dot(c, vec3(.3, .6, .1)), .3)), place.a); }   // the colour of an open place lies over it like a film: windows and stains stay\n`;
+vec3 tinted(vec3 c, vec4 place) { float l = dot(c, vec3(.3, .6, .1)); return mix(mix(c, vec3(l), min(place.a * 2., 1.)), pow(place.rgb, vec3(2.2)) * (.075 + 2.25 * min(l, .3)), place.a); }   // the colour of an open place lies over it like a film: windows and stains stay\n`;
 const GRAIN = 'uniform sampler2DArray uGrain; vec4 grain(vec2 at) { return texture(uGrain, vec3(at, 0.)); }\n';
 // The light of the street lamps on this spot of the ground, as a picture of what's on screen.
 const STREET = `uniform sampler2D uPools;
@@ -75,7 +76,7 @@ void main() {
   vec3 c = WALLS[vKit.x >> 4] * (t.r * 2.) * (.93 + .16 * own) * (.86 + .28 * g.r) * mix(1., .7 + .6 * streak.b, .3 * (1. - own));
   float shut = clamp((min(hood(vAt.xy + vOut * 60., 2.8), 60.) * vPart.z - z) / 45., 0., 1.), corner = 1. - exp(-z / 3.2), open = (1. - .5 * shut) * (.55 + .45 * corner) * (1. - .55 * t.b);
   vec4 film_ = vPlace; vec3 dye = pow(film_.rgb, vec3(2.2)) * .55; c = tinted(c, film_);
-  vec3 ambient = mix(SKY * (n.z > .5 ? 1. : .56) + vec3(.27, .25, .22) * (1. - .7 * shut), vec3(.03, .036, .05), uNight);
+  vec3 ambient = mix(SKY * (n.z > .5 ? 1. : .56) + vec3(.27, .25, .22) * (1. - .7 * shut), vec3(.055, .061, .076), uNight);
   vec3 lamps = vec3(1., .985, .95) * vStreet * 1.5 * exp(-max(z - 5., 0.) / 7.) * uNight;
   vec3 lit = c * (SUN * sun * (1. - uNight) + ambient * open + lamps * (1. - .6 * t.b));
   // Glass mirrors the street and the houses across, seldom the sky, so it's mostly dark.
@@ -86,10 +87,10 @@ void main() {
   vec3 tint = GLASS[vKit.w >> 1 & 3u], pane = tint * (.012 + .05 * t.r) * (1. - .985 * uNight) + across * clear * (.7 + .8 * t.r) * tint;
   pane = mix(pane, dye * (.35 + .35 * (1. - uNight)), film_.a * .6);
   vec3 lamp = mix(vec3(.92, .97, 1.), vec3(1., .97, .92), fract(own * 5.3)) * t.a * t.a * 1.5 * uNight;
-  c = mix(lit, pane, t.g) + lamp + dye * film_.a * uNight * (.16 + 1.1 * exp(-up / 5.)) * (1. - .5 * t.g);   // at night an open place is lit in its own colour, from the edge of its roof
+  c = mix(lit, pane, t.g) + lamp + dye * film_.a * uNight * (.16 + 1.1 * exp(-up / 5.)) * (.3 + 1.35 * t.r) * (1. - .6 * t.b) * (.75 + .5 * g.r);   // at night an open place is lit in its own colour, from the edge of its roof
   c = haze(c, vMore.z, vAt.xy);
   float rim = film_.a > .4 ? vPart.x > 1.5 ? 1. : 1. - smoothstep(.55, .75 + fwidth(up), up) : 0.;   // an open place has a clean rim of its own colour around the roof
-  color = vec4(mix(film(c), film_.rgb, rim * (1. - .8 * smoothstep(uFar.x, uFar.y, vMore.z))), 1.);
+  color = vec4(mix(film(c), film_.rgb, rim * (1. - .8 * smoothstep(uFar.x, uFar.y, vMore.z)) * (1. - unseen(vAt.xy))), 1.);
 }`];
 
 /* ---------- roofs ---------- */
@@ -115,7 +116,7 @@ void main() {
   c = tinted(c, vPlace);
   float shut = clamp((min(hood(vAt.xy, 1.4), 70.) * vMid.z - vAt.z) / 26., 0., 1.), sun = max(dot(n, uToSun), 0.) * (1. - shade * .9);
   if (sun > 0.) sun *= sunny(vAt.xyz + vec3(0., 0., .35), 1.);
-  vec3 ambient = mix(SKY, vec3(.05, .06, .08), uNight) * (1. - .55 * shut);
+  vec3 ambient = mix(SKY, vec3(.105, .114, .138), uNight) * (1. - .55 * shut);
   c = haze(c * (SUN * sun * (1. - uNight) + ambient), vAt.w, vAt.xy); color = vec4(film(c), 1.);
 }`];
 // Lift houses, tanks and cooling towers on the roofs.
@@ -133,7 +134,7 @@ void main() {
   else c *= mix(1., .62, step(.45, vOwn.x) * smoothstep(.3, .6, vIn.z) * mix(.5, step(.5, fract(vIn.z * 2.2)), 1. - smoothstep(.12, .4, fwidth(vIn.z) * 2.2)));   // slats
   c = tinted(c, vPlace);
   float sun = max(dot(vFace, uToSun), 0.); if (sun > 0.) sun *= sunny1(vAt.xyz + vFace * vec3(2., 2., .3));
-  color = vec4(film(haze(c * (SUN * sun * (1. - uNight) + mix(SKY * (vFace.z > .5 ? 1. : .6) * (.6 + .4 * smoothstep(0., 2., vIn.z)), vec3(.045, .054, .072), uNight)), vAt.w, vAt.xy)), 1.);
+  color = vec4(film(haze(c * (SUN * sun * (1. - uNight) + mix(SKY * (vFace.z > .5 ? 1. : .6) * (.6 + .4 * smoothstep(0., 2., vIn.z)), vec3(.09, .098, .118), uNight)), vAt.w, vAt.xy)), 1.);
 }`];
 // Landmarks with their own shape.
 const SHAPE = [`${HEAD}${HEIGHT}${FORM}${PLACE}
@@ -155,6 +156,26 @@ void main() {
   color = vec4(film(haze(l, vAt.w, vAt.xy)), 1.);
 }`];
 
+// Marina Bay Sands: glass with white fins to the city, balconies full of plants to the sea, a ship of pale metal with a garden and a pool on top.
+const SANDS = [`${HEAD}${HEIGHT}${marina.SANDS}${PLACE}${STREET} out vec4 vAt; out vec3 vFace, vSpot; flat out vec4 vPlace; out float vStreet;
+void main() { vec3 p = sands(); vec2 at = uMid.xy + p.xy * 4.; gl_Position = uMatrix * vec4(at, p.z, 1.); vAt = vec4(at, p.z, gl_Position.w); vFace = aFace; vSpot = vec3(aSpot.x, aSpot.z < 3.5 ? p.z : aSpot.y, aSpot.z); vPlace = place(uLook); vStreet = street(uMatrix * vec4(at + aFace.xy * 80., 0., 1.)); }`, `${HEAD}${HEIGHT}${CAMERA}${SHADOW}${GRAIN}
+in vec4 vAt; in vec3 vFace, vSpot; flat in vec4 vPlace; in float vStreet; uniform sampler2DArray uFronts; uniform vec3 uEye3; out vec4 color;
+void main() {
+  vec3 n = normalize(vFace), eye = normalize(vec3((uEye3.xy - vAt.xy) * .25, uEye3.z - vAt.z)); if (dot(n, eye) < 0.) n = -n; float part = floor(vSpot.z + .5); vec4 g = grain(vSpot.xy / 19.);
+  vec4 t = texture(uFronts, vec3(vSpot.xy / vec2(part == 1. ? 30. : 24., 28.), part == 1. ? 3. : 7.)); vec3 c = ${seen('#cfcec8')}; float glass = 0.;
+  if (part == 0. || part == 3.) { c *= t.r * 2.; glass = t.g; } else if (part == 1.) { c *= t.r * 2.; glass = t.g * .7; c = mix(c, ${seen('#4d6632')}, smoothstep(.45, .6, g.g) * (1. - t.b) * .8); }
+  else if (part == 2.) { c = ${seen('#b5b4ae')} * (.9 + .2 * g.r); t = vec4(0.); } else if (part == 4.) { vec2 q = vSpot.xy / vec2(6., 3.), w = fwidth(q); vec2 l = (1. - smoothstep(vec2(.03), vec2(.03) + w * 1.5, abs(fract(q - .5) - .5))) * (1. - smoothstep(.2, .5, w)); c *= (1. - .3 * max(l.x, l.y)) * (.92 + .16 * g.r); t = vec4(0.); }
+  else if (part == 5.) { float bed = smoothstep(.52, .58, g.r); c = mix(${seen('#a58c6c')} * (.8 + .4 * g.b), mix(${seen('#46602f')}, ${seen('#6f8142')}, g.g), bed); t = vec4(0.); } else t = vec4(0.);
+  vec4 film_ = vPlace; film_.a *= part == 6. ? 0. : part == 5. ? .6 : 1.; vec3 dye = pow(film_.rgb, vec3(2.2)) * .55; c = tinted(c, film_);
+  float sun = max(dot(n, uToSun), 0.); if (sun > 0.) sun *= sunny(vAt.xyz + n * vec3(5., 5., 1.4), 1.2) * (1. - .8 * t.b);
+  vec3 sky = mix(vec3(.24, .22, .2), SKY, .5 + .5 * n.z), l = c * (SUN * sun * (1. - uNight) + mix(sky, vec3(.035, .042, .056), uNight) * (1. - .5 * t.b) * (1. - .4 * exp(-vAt.z / 4.)) + vec3(1., .985, .95) * vStreet * 1.6 * exp(-max(vAt.z - 5., 0.) / 8.) * uNight);
+  vec3 back = reflect(-eye, n); float mirror = .16 + .84 * pow(1. - max(dot(eye, n), 0.), 5.);
+  vec3 pane = vec3(.02, .024, .028) * (1. - .8 * uNight) + mix(vec3(.13, .14, .14), ${glow('#a9bccb')}, smoothstep(-.1, .4, back.z)) * mirror * (.7 + .8 * t.r) * (1. - .93 * uNight); l = mix(l, mix(pane, dye * mix(.7, .3, uNight), film_.a * .6), glass);
+  if (part == 6.) l = mix(${seen('#3f8f98')} * (SUN * sun + SKY) + ${glow('#b4c6d4')} * mirror * .5, vec3(.06, .22, .24), uNight);
+  l += uNight * (vec3(.95, .97, 1.) * t.a * t.a * 1.3 + dye * film_.a * (part == 4. ? .9 : .2 + .5 * exp(-abs(vAt.z - 100.) / 14.)));
+  color = vec4(film(haze(l, vAt.w, vAt.xy)), 1.);
+}`];
+
 /* ---------- trees ---------- */
 
 // A tree top is one flat picture that always faces you, with its own bumps, so the sun can light it from the right side.
@@ -162,17 +183,17 @@ const TREE = [`${HEAD}${HEIGHT}${SHADOW}${STREET}
 layout(location=2) in vec2 aAt; layout(location=3) in vec2 aLook; uniform vec3 uRight, uUp; uniform vec2 uGrow; uniform float uNight; out vec3 vUv; out vec4 vAt; out vec3 vLit; flat out vec4 vOwn;
 void main() {
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; float far = (uMatrix * vec4(aAt, 0., 1.)).w, r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, far)); vec4 own = fract(aLook.y * vec4(.173, .37, .71, .113) + aLook.x * .031);
-  r *= mod(aLook.y, 2.) < .5 ? .86 : 1.08; float h = r * (.95 + .35 * own.y); vec3 p = (uRight * q.x * (own.z > .5 ? 1. : -1.) + uUp * q.y) * r * 1.12;
+  r *= mod(aLook.y, 2.) < .5 ? .9 : 1.24; float h = r * (.95 + .35 * own.y); vec3 p = (uRight * q.x * (own.z > .5 ? 1. : -1.) + uUp * q.y) * r * 1.12;
   vAt = vec4(aAt + p.xy * 4., max(h + p.z, .1), 0.); gl_Position = uMatrix * vec4(vAt.xyz, 1.); vAt.w = gl_Position.w; vUv = vec3(q.x * .5 + .5, q.y * .5 + .5, floor(own.w * 4.)); vOwn = own; vOwn.w = own.z > .5 ? 1. : -1.;
-  vec3 top = vec3(aAt, h + r * .9); vLit = vec3(sunny(top + vec3(uRight.xy * q.x * r * 2., q.y * r * .25), 2.), uNight > 0. ? street(uMatrix * vec4(aAt, 0., 1.)) : 0., r > .05 ? 1. : 0.);
+  vec3 top = vec3(aAt, h + r * .9); vLit = vec3(sunny(top + vec3(uRight.xy * q.x * r * 2., q.y * r * .25), 2.), uNight > 0. ? street(uMatrix * vec4(aAt + p.xy * 5.5, 0., 1.)) : 0., r > .05 ? 1. : 0.);
 }`, `${HEAD}${HEIGHT}${CAMERA}
-in vec3 vUv; in vec4 vAt; in vec3 vLit; flat in vec4 vOwn; uniform sampler2DArray uLeaves; uniform vec3 uRight, uUp, uBack, uToSun; out vec4 color;
+${GRAIN}in vec3 vUv; in vec4 vAt; in vec3 vLit; flat in vec4 vOwn; uniform sampler2DArray uLeaves; uniform vec3 uRight, uUp, uBack, uToSun; out vec4 color;
 void main() {
   vec4 t = texture(uLeaves, vUv); float a = clamp((t.a - .5) / max(fwidth(t.a), .02) + .5, 0., 1.) * vLit.z; if (a < .02) discard;
   vec2 b = (t.rg - .502) * 2.3; vec3 n = normalize(uRight * b.x * vOwn.w + uUp * b.y + uBack * sqrt(max(1. - dot(b, b), .06)) * .8);
-  vec3 c = mix(mix(${seen('#3a5429')}, ${seen('#6f7a3a')}, vOwn.x * vOwn.x), ${seen('#4f6a3c')}, .5 * vOwn.y) * (.55 + .8 * t.b);
+  vec3 c = mix(mix(${seen('#3a5429')}, ${seen('#6f7a3a')}, vOwn.x * vOwn.x), ${seen('#4f6a3c')}, .5 * vOwn.y) * (.3 + 1.05 * t.b) * (.62 + .76 * grain(vUv.xy * .9 + vOwn.xy * 7.).b);
   float sun = clamp(dot(n, uToSun) * .85 + .15, 0., 1.) * vLit.x, open = (.35 + .65 * clamp(n.z * .6 + .5, 0., 1.)) * (.45 + .75 * t.b);
-  c *= SUN * 1.25 * sun * (1. - uNight) + mix(SKY * open, vec3(.06, .072, .08) * open + vec3(1., 1., .92) * vLit.y * 1.1 * clamp(.75 - n.z, 0.1, 1.), uNight);
+  c *= SUN * 1.25 * sun * (1. - uNight) + mix(SKY * open, vec3(.085, .097, .1) * open + vec3(1., 1., .92) * vLit.y * 2.6 * clamp(1. - n.z, .25, 1.), uNight);
   color = vec4(film(haze(c, vAt.w, vAt.xy)), a);
 }`];
 
@@ -180,20 +201,21 @@ void main() {
 
 // The map draws marks instead of colours (see map: below). Red: .25 pavement, .5 lane, .66 small road, .83 highway, 1 main road. Green: sand .2, grass .35, pitch .42, wood .6, water 1. Blue: paint on the road.
 const GROUND = [FULL, `${HEAD}${HEIGHT}${CAMERA}${SHADOW}${HOOD}${GRAIN}
-in vec2 vAt; in vec3 vRay; uniform vec2 uHere, uPixel; uniform vec3 uEye3; uniform sampler2D uMask, uWood, uPools; out vec4 color;
+in vec2 vAt; in vec3 vRay; uniform vec2 uHere, uPixel; uniform vec3 uEye3; uniform sampler2D uMask, uWood, uPools, uMirror; out vec4 color;
 void main() {
   if (vRay.z * uFocus < .02) { float up = clamp(-vRay.z * uFocus + .02, 0., 1.); color = vec4(film(mix(mist(), mix(${glow('#8fb2cf')}, ${glow('#0c1118')}, uNight), smoothstep(0., .7, up))), 1.); return; }   // the sky
   float far = 1. / vRay.z, dot_ = far / uFocus; vec2 at = uHere + vRay.xy * far, p = at * .25; vec3 m = texture(uMask, vAt).rgb;
   vec4 slow = grain(p / 190.), mid = grain(p / 43.), fine = grain(p / 9.);
   float blur = log2(max(max(fwidth(at.x), fwidth(at.y)) / 20., 1.)), down = low(far), near = hood(at, max(blur, 1.1)) * down, wide = hood(at, max(blur, 3.6)) * down;
   // What it's made of.
-  float town = smoothstep(4., 15., wide), patch_ = mid.r * .62 + slow.g * .45 + fine.g * .08 - .33 * town, garden = smoothstep(.5, .5 + .03 + fwidth(patch_), patch_);
-  vec3 lawn = mix(${seen('#5f6d3a')}, ${seen('#7d8450')}, smoothstep(.3, .75, slow.r * .5 + mid.g * .5)) * (.8 + .4 * fine.r), c = ${seen('#a5a198')} * (.8 + .22 * slow.r + .2 * mid.g) * (.93 + .14 * fine.b);
-  c = mix(c, lawn, garden * .92);
-  float green = smoothstep(.27, .33, m.g), sand = smoothstep(.1, .2, m.g) * (1. - green), wood = smoothstep(.46, .56, m.g), water = smoothstep(.74, .9, m.g);
+  float apron = hood(at, max(blur, 2.2)) + 2.2 * mid.g + .7 * fine.g, soft = .12 + fwidth(apron), garden = 1. - smoothstep(3.1 - soft, 3.1 + soft, apron);   // paved around the houses, lawn in the open
+  vec3 lawn = mix(${seen('#5a6a37')}, ${seen('#798048')}, smoothstep(.25, .8, slow.r * .6 + mid.g * .4)) * (.82 + .36 * fine.r), c = ${seen('#a39f96')} * (.8 + .2 * slow.r + .22 * mid.g) * (.93 + .14 * fine.b);
+  lawn = mix(lawn, ${seen('#9a8b69')} * (.85 + .3 * fine.g), smoothstep(.76, .86, slow.g * .55 + mid.r * .45) * .8);   // worn, dry spots
+  c = mix(c, lawn, garden);
+  float calm = 1. - smoothstep(.02, .08, fwidth(m.g)), green = smoothstep(mix(.08, .27, calm), mix(.2, .33, calm), m.g), sand = smoothstep(.1, .2, m.g) * (1. - green) * calm, wood = smoothstep(.46, .56, m.g) * calm, water = smoothstep(.7, .95, m.g);
   c = mix(c, ${seen('#c9b894')} * (.88 + .24 * mid.r), sand); c = mix(c, lawn, green); c = mix(c, ${seen('#4b5530')} * (.7 + .6 * mid.r), wood);
-  float side = smoothstep(.1, .22, m.r), road = smoothstep(.34, .46, m.r), main = smoothstep(.7, .8, m.r), high = main * (1. - smoothstep(.86, .95, m.r));
-  c = mix(c, ${seen('#b7b3a9')} * (.86 + .28 * mid.g), side);
+  float soft_ = clamp(fwidth(m.r) * .5, .06, .22), side = smoothstep(.02, .24, m.r), road = smoothstep(.4 - soft_, .4 + soft_, m.r), main = smoothstep(.7, .8, m.r), high = main * (1. - smoothstep(.86, .95, m.r));
+  c = mix(c, ${seen('#aca89e')} * (.8 + .34 * mid.g) * (.92 + .16 * fine.r), side);
   vec3 tar = mix(${seen('#6c6d6d')}, ${seen('#595b5d')}, main); tar = mix(tar, ${seen('#6b6d6e')}, high);
   tar *= (.86 + .28 * mid.r) * mix(1., .84, smoothstep(.6, .66, mid.a) * .8) * mix(1., 1.13, smoothstep(.62, .7, slow.b * .3 + mid.g * .7)) * (.94 + .12 * fine.b);
   c = mix(c, tar, road); float paint = m.b * road; c = mix(c, ${seen('#dcdcd6')} * (.8 + .3 * fine.g), paint);
@@ -201,15 +223,15 @@ void main() {
   float shut = .5 * (1. - exp(-near / 9.)) + .3 * (1. - exp(-wide / 34.)), trees = within(at) * smoothstep(.02, .42, textureLod(uWood, at / uTownSize, max(blur - 1., 1.6)).r) * (1. - road);
   float sun = uToSun.z * sunny(vec3(at, .15), 1.1) * (1. - .35 * trees); vec3 sky = SKY * (1. - shut) * (1. - .45 * trees);
   float lamp = texture(uPools, vAt).r;
-  vec3 l = c * mix(SUN * sun + sky, vec3(.035, .042, .055) * (1. - .6 * trees) + vec3(1., .985, .95) * (3.6 * lamp + .32 * side), uNight);
+  vec3 l = c * mix(SUN * sun + sky, vec3(.075, .083, .098) * (1. - .6 * trees) + vec3(1., .985, .95) * (3.6 * lamp + .26 * side + .5 * smoothstep(1.5, 7., near) * (1. - garden) * (.4 + 1.2 * mid.r)), uNight);
   if (water > 0.) {
-    vec3 eye = normalize(vec3((uEye3.xy - at) * .25, uEye3.z)); vec2 wave = (vec2(grain(p / 23.).r, grain(p.yx / 21. + .4).r) - .5) * .1 + (vec2(grain(p / 5.1).g, grain(p.yx / 4.7 + .7).g) - .5) * .22 * (1. - smoothstep(.7, 1.8, dot_));
-    vec3 n = normalize(vec3(wave, 1.)), back = reflect(-eye, n); float mirror = .03 + .97 * pow(1. - max(dot(eye, n), 0.), 5.); vec2 way = back.xy / max(length(back.xy), .01);
-    float tilt = max(back.z, .04) / max(length(back.xy), .05), hit = 0.;   // is there a house between the water and the sky it mirrors?
-    for (int i = 0; i < 4; i++) { float d = 14. * pow(2.1, float(i)); hit = max(hit, smoothstep(-2., 6., hood(at + way * d * 4., float(i) * .8) * down - d * tilt)); }
-    vec3 above = mix(mix(${glow('#b4c6d4')}, ${glow('#7fa3c0')}, smoothstep(.2, .9, back.z)), ${glow('#1b222b')}, uNight), house = mix(vec3(.2, .2, .19), vec3(.05, .055, .06), uNight);
-    vec3 deep = ${seen('#50645b')} * mix(SUN * (.35 + .65 * sun) * .62 + SKY * .5, vec3(.05, .06, .075), uNight) * (.88 + .24 * slow.r);
-    l = mix(l, deep + mix(above, house, hit * .85) * mirror * 2.4, water);
+    vec3 eye = normalize(vec3((uEye3.xy - at) * .25, uEye3.z)); float wind = grain(vec2(p.x * .8 + p.y * .45, p.y * 2.1 - p.x * .9) / 640.).r;   // smooth and rough patches, as the wind makes them
+    vec2 wave = (grain(mat2(.8, .6, -.6, .8) * p / 113.).rg - .5) * .045 + (grain(mat2(.6, -.8, .8, .6) * p / 37.).gr - .5) * .06 * (1. - smoothstep(.7, 2.4, dot_)) + (grain(p / 9.7).gb - .5) * .13 * (1. - smoothstep(.1, .4, dot_)); wave *= .45 + 1.1 * wind;
+    vec3 n = normalize(vec3(wave, 1.)), back = reflect(-eye, n); float mirror = .035 + .965 * pow(1. - max(dot(eye, n), 0.), 5.);
+    vec4 houses = texture(uMirror, clamp(vAt + wave * vec2(.8, 2.6), .002, .998)); houses.rgb *= houses.rgb * 4.;   // the houses upside down
+    vec3 above = mix(mix(${glow('#b4c6d4')}, ${glow('#7fa3c0')}, smoothstep(.2, .9, back.z)), ${glow('#2a323c')}, uNight);
+    vec3 deep = ${seen('#4c5f57')} * mix(SUN * (.35 + .65 * sun) * .6 + SKY * .5, vec3(.05, .06, .075), uNight) * (.84 + .3 * slow.r) * (1.06 - .14 * wind);
+    l = mix(l, deep + (above * (1. - houses.a) + houses.rgb) * min(mirror * mix(2.6, 5., uNight), 1.), water);
   }
   color = vec4(film(haze(l, far, at)), 1.);
 }`];
@@ -231,11 +253,26 @@ void main() {
   gl_Position = uSunView * vec4(vec2(aBox.xy) + mat2(c, n, -n, c) * (aShape.xy * vec2(float((aBox.w >> 5) & 31u), float(aBox.w & 31u)) * 2.), press(s.top) * down + aShape.z * (2.2 + 2.4 * fract(float(aBox.x + aBox.y) * .37)) * clamp(down * 1.4 - .16, 0., 1.) + aFace.x * 0., 1.);
 }`, NOTHING];
 const CAST_SHAPE = [`${HEAD}${HEIGHT}${FORM}${INTO} void main() { vec3 p = form(); gl_Position = uSunView * vec4(uMid.xy + p.xy * 4., p.z, 1.); }`, NOTHING];
+const CAST_SANDS = [`${HEAD}${HEIGHT}${marina.SANDS}${INTO} void main() { vec3 p = sands(); gl_Position = uSunView * vec4(uMid.xy + p.xy * 4., p.z, 1.); }`, NOTHING];
 const CAST_TREE = [`${HEAD}${HEIGHT}${INTO} layout(location=2) in vec2 aAt; layout(location=3) in vec2 aLook; uniform vec2 uGrow;
 void main() {   // a flat leafy disc with nine uneven corners
-  float r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, (uMatrix * vec4(aAt, 0., 1.)).w)) * (mod(aLook.y, 2.) < .5 ? .86 : 1.08), i = float(gl_VertexID), a = (i - 1.) * .785398, own = fract(aLook.y * .37 + aLook.x * .031);
+  float r = aLook.x * .05 * uGrow.x * (1. - smoothstep(uGrow.y * .72, uGrow.y, (uMatrix * vec4(aAt, 0., 1.)).w)) * (mod(aLook.y, 2.) < .5 ? .9 : 1.24), i = float(gl_VertexID), a = (i - 1.) * .785398, own = fract(aLook.y * .37 + aLook.x * .031);
   vec2 q = gl_VertexID == 0 ? vec2(0.) : vec2(cos(a), sin(a)) * (.82 + .26 * fract(sin(aLook.y * 12.9 + mod(i - 1., 8.) * 78.2) * 437.5)); gl_Position = uSunView * vec4(aAt + q * r * 4., r * (.95 + .35 * own), 1.);
 }`, NOTHING];
+// What the water mirrors: walls and lamps upside down, in a small picture that's smeared out downwards, as waves do it.
+const MIRROR = [`${HEAD}${HEIGHT}${SOLID}${GROUP}${EDGE}${KIT}${PLACE}
+uniform vec3 uToSun; uniform float uNight; flat out vec3 vTone; flat out float vOwn; out float vAlong;
+${list('WALLS', WALLS)}void main() {
+  Solid s = solid(aFrom.z); if (!wall(s)) { gl_Position = vec4(2., 2., 2., 1.); return; } vec2 a = vec2(aFrom.xy), b = vec2(aTo.xy), along = b - a; float x = float(gl_VertexID & 1), down = sunk(s, aFrom.z); uvec4 k = kit(aFrom.z);
+  gl_Position = uMatrix * vec4(mix(a, b, x), -press(gl_VertexID > 1 ? s.top : s.foot) * down, 1.); vAlong = x * length(along) * .05; vOwn = float(k.w >> 1) / 127.;
+  vec4 film_ = place(s.look); float sun = max(dot(vec3(along.y, -along.x, 0.) / max(length(along), .01), uToSun), 0.);
+  vTone = mix(WALLS[k.x >> 4] * .62 * (${v3(SUN)} * sun + ${v3(SKY)} * .5), vec3(.05), uNight); vTone = mix(vTone, pow(film_.rgb, vec3(2.2)) * mix(.55, .9, uNight), film_.a);
+}`, `${HEAD} flat in vec3 vTone; flat in float vOwn; in float vAlong; uniform float uNight; out vec4 color;
+void main() { float r = fract(sin(floor(vAlong) * 12.9 + vOwn * 311.) * 4375.5), w = fwidth(vAlong); color = vec4(sqrt(min(vTone + uNight * vec3(.95, .97, 1.) * mix(.22, r * r * r * .9, 1. - smoothstep(.2, .7, w)), 4.) * .25), 1.); }`];
+const MIRROR_LAMP = [`${HEAD}${HEIGHT} layout(location=0) in vec4 aLamp; layout(location=1) in vec2 aMore; uniform vec2 uPixel; out float vStrong;
+void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; gl_Position = uMatrix * vec4(aLamp.xy, -8.6, 1.); float d = gl_Position.w / uFocus; vStrong = aMore.y / max(d, .6); gl_Position.xy += q * uPixel * vec2(3.2, 11.) * gl_Position.w; }`, `${HEAD} in float vStrong; out vec4 color; void main() { color = vec4(vec3(.9, .93, .95) * min(vStrong, 1.), .3); }`];
+const SMEAR = [FULL, `${HEAD} in vec2 vAt; uniform sampler2D uMirror; uniform float uNight; out vec4 color;
+void main() { vec4 c = vec4(0.); float all = 0.; for (int i = -5; i < 6; i++) { float w = exp(-float(i * i) * .1); c += texture(uMirror, vAt + vec2(0., float(i) * mix(.006, .013, uNight))) * w; all += w; } color = c / all; }`];
 const POOL = [`${HEAD}${HEIGHT} layout(location=0) in vec4 aLamp; layout(location=1) in vec2 aMore; out vec2 vAt; out float vStrong;
 void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; vAt = q * 26.; vStrong = aMore.y; gl_Position = uMatrix * vec4(aLamp.xy + vec2(aLamp.w, -aLamp.z) * aMore.x * 1.6 + vAt * 4., 0., 1.); }`, `${HEAD} in vec2 vAt; in float vStrong; out vec4 color;
 void main() { float r = dot(vAt, vAt) / 81., d = length(vAt) / 26.; color = vec4(vStrong * max(pow(1. + r, -1.5) - .035, 0.) * (1. - smoothstep(.75, 1., d)) * .75); }`];
@@ -278,7 +315,7 @@ function fronts(gl) {
     // 10 no windows: plaster with joints
     at(10, 0, 0, 64, 64, 126, 0, 0, 0); at(10, 0, 0, 64, 1, 110, 0, 30, 0); if (i % 2 === 0) at(10, 0, 0, 1, 64, 114, 0, 30, 0);
     // 11 shops on street level
-    at(11, 0, 0, 64, 64, 120, 0, 40, 0); at(11, 6, 2, 58, 42, 34 + 40 * q(11, 1), 235, 190, q(11, 2) > 0.3 ? 105 + 110 * q(11, 3) : 12); at(11, 34, 2, 2, 42, 90, 0, 120, 0); at(11, 6, 44, 58, 10, 90 + 120 * q(11, 4), 0, 60, q(11, 5) > 0.55 ? 150 : 0); at(11, 0, 54, 64, 5, 164, 0, 0, 0);
+    at(11, 0, 0, 64, 64, 120, 0, 40, 0); at(11, 6, 2, 58, 42, 34 + 40 * q(11, 1), 235, 190, q(11, 2) > 0.3 ? 105 + 110 * q(11, 3) : 12); for (let k = 0; k < 4; k++) if (q(11, 20 + k) > 0.3) at(11, 9 + k * 13, 2, 5 + 7 * q(11, 24 + k), 8 + 16 * q(11, 28 + k), null, null, null, 20 + 60 * q(11, 32 + k)); at(11, 6, 36, 58, 8, null, null, null, q(11, 2) > 0.3 ? 190 : 12); at(11, 34, 2, 2, 42, 90, 0, 120, 0); at(11, 6, 44, 58, 10, 90 + 120 * q(11, 4), 0, 60, q(11, 5) > 0.55 ? 150 : 0); at(11, 0, 54, 64, 5, 164, 0, 0, 0);
     // 12 open ground floor on columns
     at(12, 0, 0, 64, 64, 44, 0, 255, 34); at(12, 0, 0, 9, 64, 134, 0, 0, 0); at(12, 0, 54, 64, 10, 134, 0, 0, 0); at(12, 30, 49, 12, 3, 160, 0, 220, 190); if (q(12, 1) > 0.5) at(12, 9, 0, 55, 40, 112, 0, 150, 12);
   }
@@ -291,7 +328,7 @@ function roofs(gl) {
   const N = 8, { data, box, size } = canvas(512, N), slow = hills(512, 6, 5, 81), rough = hills(512, 64, 3, 82), r = (l, k) => dice(l * 1000 + k, 700);
   const unit = (l, x, y, w, h, high, tone) => { box(l, x, y, w, h, [tone, 235, high, 0]); if (w > 6 && h > 6) box(l, x + w * 0.25, y + h * 0.25, w * 0.5, h * 0.5, [tone * 0.42, 200, high, 0]); };   // a cooling machine with its fan
   const rows = (l, n, k0) => { for (let g = 0; g < n; g++) { const x = r(l, k0 + g * 5) * 512, y = r(l, k0 + g * 5 + 1) * 512, many = 4 + r(l, k0 + g * 5 + 2) * 9 | 0, two = r(l, k0 + g * 5 + 3) > 0.4 ? 2 : 1, up = r(l, k0 + g * 5 + 4) > 0.5; for (let i = 0; i < many; i++) for (let j = 0; j < two; j++) if (r(l, k0 + 900 + g * 31 + i * 3 + j) > 0.12) unit(l, x + (up ? j * 15 : i * 13), y + (up ? i * 13 : j * 15), 9, 9, 130 + 60 * r(l, k0 + g), 118 + 50 * r(l, k0 + 500 + g * 17 + i)); } };
-  const pipes = (l, n, k0) => { for (let i = 0; i < n; i++) { const x = r(l, k0 + i * 4) * 512, y = r(l, k0 + i * 4 + 1) * 512, long = 60 + r(l, k0 + i * 4 + 2) * 200, wide = r(l, k0 + i * 4 + 3) > 0.7 ? 6 : 2; i % 2 ? box(l, x, y, long, wide, [140, 200, 50 + wide * 14, 0]) : box(l, x, y, wide, long, [140, 200, 50 + wide * 14, 0]); } };
+  const pipes = (l, n, k0) => { for (let i = 0; i < n; i++) { const x = r(l, k0 + i * 4) * 512, y = r(l, k0 + i * 4 + 1) * 512, long = 60 + r(l, k0 + i * 4 + 2) * 200, wide = r(l, k0 + i * 4 + 3) > 0.7 ? 6 : 2; i % 2 ? box(l, x, y, long, wide, [122, 110, 50 + wide * 14, 0]) : box(l, x, y, wide, long, [122, 110, 50 + wide * 14, 0]); } };
   for (let i = 0; i < 512 * 512; i++) {
     const x = i % 512, y = i / 512 | 0, s = slow[i], e = rough[i], set = (l, a, h = 0, p = 0) => { const k = (l * 262144 + i) * 4; data[k] = Math.max(0, Math.min(255, a)); data[k + 2] = h; data[k + 3] = p; };
     set(0, 128 + (s - 0.5) * 90 + (e - 0.5) * 34 - (x % 48 === 0 || y % 40 === 0 ? 20 : 0)); set(1, 128 + (x % 8 === 0 ? -26 : (x >> 3) % 3 * 5) + (s - 0.5) * 70 + (e - 0.5) * 40 - (y % 80 === 0 ? 16 : 0));
@@ -333,7 +370,7 @@ export default {
   // The map paints numbers for GROUND, not colours.
   map: {
     land: { 'background-color': '#000000' }, sand: { 'fill-color': '#003300' }, grass: { 'fill-color': '#005900' }, park: { 'fill-color': '#005900' }, gardens: { 'fill-color': '#005900' }, wood: { 'fill-color': '#009900' }, pitch: { 'fill-color': '#006b00' }, water: { 'fill-color': '#00ff00' }, canal: { 'line-color': '#00ff00' },
-    'service-edge': road('#400000', 5.7, 0.7), 'minor-edge': road('#400000', 11.5, 1.4), 'tertiary-edge': road('#400000', 15, 2.2), 'main-edge': road('#400000', 18.5, 3.2), 'highway-edge': road('#d400ff', 16.4, 3.4),
+    'service-edge': road('#800000', 4.5, 0.5), 'minor-edge': road('#400000', 11.5, 1.4), 'tertiary-edge': road('#400000', 15, 2.2), 'main-edge': road('#400000', 18.5, 3.2), 'highway-edge': road('#d400ff', 16.4, 3.4),
     service: road('#800000', 4.5, 0.5), minor: road('#a80000', 7.5, 1), tertiary: road('#ff0000', 10, 1.7), main: road('#ff0000', 13, 2.5), highway: road('#d40000', 15.4, 3),
     lanes: { 'line-color': '#ff00ff', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 15, 0.42, 16.5, 0.66, 19, 2.6], 'line-dasharray': [8, 9] }, get area() { return { 'fill-opacity': document.documentElement.classList.contains('night') ? 0.05 : 0.1 }; },   // the ground of an event
   },
@@ -341,11 +378,11 @@ export default {
     day: { '--arrow': '#dfe0db', '--name': '#26313a', '--name-halo': '#ffffffeb' },
     night: { '--arrow': '#8d9499', '--name': '#dde6ec', '--name-halo': '#0b1015eb' },
   },
-  programs: { ground: GROUND, wall: WALL, roof: ROOF, box: BOX, shape: SHAPE, tree: TREE, castWall: CAST_WALL, castRoof: CAST_ROOF, castBox: CAST_BOX, castShape: CAST_SHAPE, castTree: CAST_TREE, pool: POOL, headlamp: HEADLAMP },
-  prepare(town, gl) { own = { kit: characters(town, gl, choose), fronts: fronts(gl), roofs: roofs(gl), grain: grain(gl), leaves: crowns(gl), sun: new Sun(gl, 2048), lamps: new Lamps(town), night: null }; },
+  programs: { ground: GROUND, wall: WALL, roof: ROOF, box: BOX, shape: SHAPE, tree: TREE, sands: SANDS, castSands: CAST_SANDS, castWall: CAST_WALL, castRoof: CAST_ROOF, castBox: CAST_BOX, castShape: CAST_SHAPE, castTree: CAST_TREE, pool: POOL, headlamp: HEADLAMP, mirror: MIRROR, mirrorLamp: MIRROR_LAMP, smear: SMEAR },
+  prepare(town, gl) { marina.place(town); own = { kit: characters(town, gl, choose), fronts: fronts(gl), roofs: roofs(gl), grain: grain(gl), leaves: crowns(gl), sun: new Sun(gl, 2048), lamps: new Lamps(town), night: null }; },
   before(town, gl, { night, w, h, zoom }) {
     const { right, up, back } = facing(town), view = sunView(town, FALL), I = 'uniform1i';
-    own.extra = { uKit: [I, 5], uShadow: [I, 6], uFronts: [I, 9], uRoofs: [I, 10], uGrain: [I, 11], uPools: [I, 12], uLeaves: [I, 13], uSunView: ['uniformMatrix4fv', false, view], uToSun: ['uniform3f', ...TO_SUN], uShadowDot: ['uniform1f', 0.8 / own.sun.size], uRight: ['uniform3f', ...right], uUp: ['uniform3f', ...up], uBack: ['uniform3f', ...back], uRim: ['uniform1f', zoom > 14.4 ? 1 : 0] };
+    own.extra = { uKit: [I, 5], uShadow: [I, 6], uFronts: [I, 9], uRoofs: [I, 10], uGrain: [I, 11], uPools: [I, 12], uLeaves: [I, 13], uMirror: [I, 14], uSunView: ['uniformMatrix4fv', false, view], uToSun: ['uniform3f', ...TO_SUN], uShadowDot: ['uniform1f', 0.8 / own.sun.size], uRight: ['uniform3f', ...right], uUp: ['uniform3f', ...up], uBack: ['uniform3f', ...back], uRim: ['uniform1f', zoom > 14.4 ? 1 : 0] };
     own.runs = split(town, town.runs, town.reach * 1.7); town.bind(5, own.kit);
     if (night) {
       own.lamps.look(performance.now()); const light = own.light = town.sheet('light', w / 2, h / 2); town.onto(light);
@@ -354,16 +391,19 @@ export default {
       own.light = town.sheet('light', 1, 1); town.tables();
       own.sun.shine(gl, () => {
         town.use('castWall', own.extra); walls(town, town.runs); town.use('castRoof', own.extra); town.roofs(town.runs); town.use('castBox', own.extra); town.boxes(own.runs[0]);
-        town.shapes('castShape', own.extra); if (town.woods.length) { town.use('castTree', own.extra); trees(town, town.woods, 10, gl.TRIANGLE_FAN); }
+        town.shapes('castShape', own.extra); marina.draw(town, 'castSands', own.extra); if (town.woods.length) { town.use('castTree', own.extra); trees(town, town.woods, 10, gl.TRIANGLE_FAN); }
       });
     }
+    const wet = town.sheet('mirror', w / 3, h / 8, true); town.onto(wet); town.use('mirror', own.extra); walls(town, own.runs[0]);
+    if (night) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); town.use('mirrorLamp', own.extra); own.lamps.draw(); gl.depthMask(true); gl.disable(gl.BLEND); }
+    own.wet = town.sheet('smear', w / 3, h / 8); town.onto(own.wet); town.bind(14, wet); town.use('smear', own.extra); town.full();
   },
-  hands(town, gl) { town.bind(5, own.kit); town.bind(6, own.sun.t); town.bind(12, own.light); put(gl, 9, own.fronts); put(gl, 10, own.roofs); put(gl, 11, own.grain); put(gl, 13, own.leaves); },   // puts all pictures in their places
+  hands(town, gl) { town.bind(5, own.kit); town.bind(6, own.sun.t); town.bind(12, own.light); town.bind(14, own.wet); put(gl, 9, own.fronts); put(gl, 10, own.roofs); put(gl, 11, own.grain); put(gl, 13, own.leaves); },   // puts all pictures in their places
   ground(town, gl) { town.mask(); this.hands(town, gl); town.use('ground', own.extra); town.full(); },
   draw(town, gl, { night }) {
     this.hands(town, gl); const [near, rest] = own.runs;
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); town.use('wall', own.extra); walls(town, near, 8); walls(town, rest); gl.disable(gl.CULL_FACE);
-    town.use('roof', own.extra); town.roofs(town.runs); town.use('box', own.extra); town.boxes(town.runs); town.shapes('shape', own.extra);
+    town.use('roof', own.extra); town.roofs(town.runs); town.use('box', own.extra); town.boxes(town.runs); town.shapes('shape', own.extra); marina.draw(town, 'sands', own.extra);
     if (town.woods.length) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); town.use('tree', own.extra); trees(town, town.woods, 4, gl.TRIANGLE_STRIP); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); }
     if (night) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); town.use('headlamp', own.extra); own.lamps.draw(); gl.depthMask(true); gl.disable(gl.BLEND); }
     town.beam();

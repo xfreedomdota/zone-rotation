@@ -6,8 +6,8 @@
 //   before  who stands in front at every pixel (sheet "who"), for the back edges
 //   ground  plate, grid, roads, water and the round rim, from marks the map leaves behind (see MARK)
 //   draw    copy of the ground > walls, roofs, landmarks > back edges > roof lines > trees > the light on the rim
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=701b8a66';
-import * as marina from './marina.js?v=701b8a66';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, hex } from '../base.js?v=a9fa6e32';
+import * as marina from './marina.js?v=a9fa6e32';
 
 const INK = {   // the colours of the look, night and day
   night: { room: '#04070C', plate: '#0B1C28', grid: '#173746', skin: '#8FC7DA', line: '#D5F1FA', road: '#5C6B73', edge: '#DCEAF0', fast: '#525F68', lane: '#F2F6F8', water: '#04090F', shore: '#2C6A82', tree: '#5FAE97' },
@@ -24,7 +24,7 @@ float stack(vec2 mid) {   // while it opens: how many metres of the town are the
   float k = clamp((uOpen - .16 - .3 * min(distance(mid, uMe2) / (uRim.z * 1.4), 1.)) / .42, 0., 1.); return k >= 1. ? 1e4 : floor(k * k * 48.) * 3.6; }
 float roofed() { return smoothstep(.8, .98, uOpen); }`;
 // What a place's own colour is, and how strongly: 0 = a plain building, or closed now. Under .4: a landmark, that's never filled.
-const OWN = `
+export const OWN = `
 vec4 own(uvec4 look) {
   if (uLit[look.y & 255u] > 0.) return vec4(uEvent.rgb, 1.);
   vec4 a = texelFetch(uKinds, ivec2(look.x & 255u, 0), 0); return a.a == 0. ? texelFetch(uKinds, ivec2(look.x >> 8, 0), 0) : a; }`;
@@ -40,11 +40,11 @@ float slices(float f, float wide, float gap) {
   float w = max(fwidth(f), 1e-5), k = exp2(max(0., ceil(log2(w * gap)))), some = smoothstep(gap, gap * 1.7, k / w);
   return max(stripe(f / k, w / k, wide) * some, stripe(f / k * .5, w / k * .5, wide)); }
 float line(float d, float wide) { return clamp(wide * .5 + .5 - abs(d) / max(fwidth(d), 1e-5), 0., 1.); }`;
-const OUT = 'gl_Position = vec4(2., 2., 2., 1.); return;';
+export const OUT = 'gl_Position = vec4(2., 2., 2., 1.); return;';
 
 // ---------------- the ground ----------------
 // The map draws marks instead of colours: red = road (.5 small, 1 main), blue = highway, green = water (1) and parks (less). A line is green together with red or blue.
-const MARK = (() => {
+export const MARK = (() => {
   const line = c => ({ 'line-color': c }), fill = c => ({ 'fill-color': c });
   return { land: { 'background-color': '#000000' }, sand: fill('#002000'), grass: fill('#005900'), park: fill('#005900'), gardens: fill('#005900'), wood: fill('#009000'), pitch: fill('#006b00'), water: fill('#00ff00'), canal: line('#00ff00'),
     tunnel: { 'line-color': '#000060', 'line-opacity': 1 }, 'service-edge': line('#80ff00'), 'minor-edge': line('#80ff00'), 'tertiary-edge': line('#ffff00'), 'main-edge': line('#ffff00'), 'highway-edge': line('#00ffff'),
@@ -149,7 +149,7 @@ void main() {
   color = vec4(mix(mix(vec3(1.), uLine, a), uLine * a, uNight), 1.);
 }`];
 // A line as a ribbon: always equally wide on the screen, and pulled a little towards you, so the roof it runs along doesn't cover half of it.
-const RIBBON = `
+export const RIBBON = `
 uniform vec2 uPixel; uniform float uPull; out float vOff; flat out float vWide; flat out vec4 vInk;   // vInk.a: how strong, below 0 for a plain building
 bool ribbon(vec4 p, vec4 q, vec2 corner, float wide) {
   if (min(p.w, q.w) < 1.) return false;
@@ -229,7 +229,7 @@ void main() {
 
 // ---------------- the look ----------------
 let mine = null, rim = [0, 0, 1], runs = [], close = [], woods = [];
-const numbers = c => ['uniform3fv', hex(c).slice(0, 3)];
+export const numbers = c => ['uniform3fv', hex(c).slice(0, 3)];
 // Where the projection ends: a circle that crosses the picture an eighth from the top, and holds everything you see below that.
 function measure(town) {
   const G = town.ground(), { focus, reach } = town, { h, w } = town.now, spot = (u, v) => { const z = G[2] * u + G[5] * v + G[8]; return [(G[0] * u + G[3] * v + G[6]) / z, (G[1] * u + G[4] * v + G[7]) / z, z]; };
@@ -270,6 +270,11 @@ function keenness(town) {
   for (let i = 0; i + 1 < n; i++) { out[i * 4] = at[i]; out[i * 4 + 1] = at[i + 1]; }
   return out;
 }
+// How much closer to you lines are drawn than they are: 1.5 thousandths of their distance, worked out from two points of the camera's own numbers.
+export function pull(town) {
+  const m = town.m, [x, y] = town.at, spot = (a, b, z) => [m[2] * a + m[6] * b + m[10] * z + m[14], m[3] * a + m[7] * b + m[11] * z + m[15]], p = spot(x, y, 0), q = spot(town.eye[0], town.eye[1], town.eye[2] * 0.5), slope = (q[0] - p[0]) / (q[1] - p[1]);
+  return Math.min(0, p[0] - slope * p[1]) * 0.0015;
+}
 const dyes = town => { const c = INK[town.look.night ? 'night' : 'day'], all = { uRim: ['uniform3f', ...rim], uMe2: ['uniform2f', ...(town.me[0] ? town.me : town.at)], uUnder: ['uniform1i', 5], uWho: ['uniform1i', 6], uFocus2: ['uniform1f', town.focus], uReach: ['uniform1f', REACH] }; for (const [k, name] of Object.entries({ room: 'uRoom', plate: 'uPlate', grid: 'uGrid', skin: 'uSkin', line: 'uLine', road: 'uRoad', edge: 'uEdge2', fast: 'uFast', lane: 'uLane', water: 'uWater', shore: 'uShore', tree: 'uTree' })) all[name] = numbers(c[k]); return all; };
 
 export default {
@@ -307,9 +312,7 @@ export default {
     gl.blendEquation(dark ? gl.MAX : gl.MIN); marina.lines(town, 'sandsLine', { ...all, uPull: ['uniform1f', 0], uBehind: ['uniform1f', 1] });
     // Lines and trees keep the brightest (night) or the darkest (day) of what's there, so nothing adds up where they cross.
     gl.enable(gl.DEPTH_TEST); gl.blendEquation(dark ? gl.MAX : gl.MIN); gl.blendFunc(gl.ONE, gl.ONE);
-    const m = town.m, [x, y] = town.at, A = [0, 6000].map(d => [m[2] * (x + d) + m[6] * y + m[14], m[3] * (x + d) + m[7] * y + m[15]]), B = [0, 6000].map(d => [m[2] * x + m[6] * (y + d) + m[14], m[3] * x + m[7] * (y + d) + m[15]]), [p, q] = Math.abs(A[1][1] - A[0][1]) > Math.abs(B[1][1] - B[0][1]) ? A : B;
-    const slope = Math.abs(q[1] - p[1]) > 1e-6 ? (q[0] - p[0]) / (q[1] - p[1]) : 1, pull = Math.min(0, p[0] - slope * p[1]) * 0.0015;
-    all.uPull = ['uniform1f', pull]; town.use('crest', all); walls(town, runs); marina.lines(town, 'sandsLine', { ...all, uBehind: ['uniform1f', 0] });
+    all.uPull = ['uniform1f', pull(town)]; town.use('crest', all); walls(town, runs); marina.lines(town, 'sandsLine', { ...all, uBehind: ['uniform1f', 0] });
     if (woods.length) { town.use('tree', all); trees(town, woods); }
     gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); gl.depthMask(true);
     town.beam();

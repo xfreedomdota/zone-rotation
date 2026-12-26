@@ -102,6 +102,11 @@ li+li>.row:has(>.mark)::before{left:47px}
 #rain .text>span{display:block}
 
 /* The filter, like the legend in a game */
+#look h2{margin:0;padding:0;background:none;color:inherit;font:600 1.0625rem/1.2 var(--soft)}
+#looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.4rem,1fr));gap:8px;padding:8px 0 18px}
+#looks .plain{padding:0 6px;font-size:.9375rem}
+#looks .plain[aria-pressed=true]{border-color:var(--go);background:var(--go);color:var(--on-go)}
+#looks .plain[aria-busy=true]{opacity:.65}
 .both{display:flex;align-items:center;gap:8px;padding-bottom:8px}
 .both .small{padding:0 0 0 4px}
 .type{display:flex;align-items:center;min-height:52px;border-top:1px solid var(--line);font-size:1.0625rem;font-weight:600}

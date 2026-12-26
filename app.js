@@ -1,11 +1,11 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=701b8a66';
-import * as N from './screen-logic.js?v=701b8a66';
-import * as C from './closures.js?v=701b8a66';
-import { ICONS } from './labels.js?v=701b8a66';   // the same icons as on the map
-import { slider } from './slide.js?v=701b8a66';
-import { newest } from './fresh.js?v=701b8a66';
+import * as Z from './logic.js?v=a9fa6e32';
+import * as N from './screen-logic.js?v=a9fa6e32';
+import * as C from './closures.js?v=a9fa6e32';
+import { ICONS } from './labels.js?v=a9fa6e32';   // the same icons as on the map
+import { slider } from './slide.js?v=a9fa6e32';
+import { newest } from './fresh.js?v=a9fa6e32';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -67,18 +67,16 @@ for (const type of ['touchend', 'click']) document.addEventListener(type, () => 
 
 /* ---------- the map ---------- */
 
-let city = null, view = 'near', picked = null;
+let city = null, picked = null;
 const hooks = {
   state(s) {
-    view = s.view;
-    $('follow').setAttribute('aria-pressed', s.following && view === 'near'); $('town').setAttribute('aria-pressed', s.following && view === 'town'); $('tilt').setAttribute('aria-pressed', s.tilt);
+    $('follow').setAttribute('aria-pressed', s.following); $('tilt').setAttribute('aria-pressed', s.tilt);
     if (s.following && picked) { picked = null; draw(); }
   },
   pick: showPick,
   gone(yes) { $('nomap').textContent = 'The map stopped. Close this page and open it again.'; $('nomap').hidden = !yes; },
 };
-$('follow').onclick = () => view === 'town' ? city.view('near') : city.back();
-$('town').onclick = () => city.view($('town').getAttribute('aria-pressed') === 'true' ? 'near' : 'town');   // only lit while you really see the whole town
+$('follow').onclick = () => city.back();
 $('tilt').onclick = () => city.tilt($('tilt').getAttribute('aria-pressed') !== 'true');
 matchMedia('(orientation: landscape)').addEventListener('change', () => draw());   // the sheet covers another edge of the map
 WIDE.addEventListener('change', () => { sheet.stop(); filtering = !!open; arrange(); draw(); });   // a list you're looking at stays open in the other version
@@ -109,31 +107,44 @@ const loadPlaces = async () => {
   const r = await fetch('town/places.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status);
   places = N.cleanPlaces(await r.json()); city?.setPlaces(places); draw();
 };
-// A 3D look to try out while driving: ?look=light behind the address. Without it everything stays as it is. The looks are made in lab/briefing.
-const LOOK = /^[a-z]+$/.exec(new URLSearchParams(location.search).get('look') ?? '')?.[0];
-let dress = () => {};
-async function tryLook() {
-  const { default: look } = await import(`./looks/looks/${LOOK}.js?v=701b8a66`); await city.ready; await city.town.getReady(look);
-  let was = null, inked = [];
-  dress = night => {
-    if (night === was) return;
-    for (const k of inked) page.style.removeProperty(k);
-    inked = Object.entries(look.ink?.[night ? 'night' : 'day'] ?? {}).map(([k, v]) => { page.style.setProperty(k, v); return k; });   // its colours go over the ones in map.css
-    city.wear(look, was !== null); was = night;
-  };
-  draw();
+// The look: what the town is made of. You pick it in the filter, and it's remembered. The looks are made in lab/briefing, one file each. Standard needs none.
+const LOOKS = new Map([['plain', 'Standard'], ['light', 'Hologram'], ['real', 'Photorealistic']]);
+const linked = new URLSearchParams(location.search).get('look');   // ?look=light: from the page with all the looks
+if (LOOKS.has(linked)) { save('zone-look', linked); history.replaceState(null, '', location.pathname); }
+let lookId = LOOKS.has(saved('zone-look')) ? saved('zone-look') : 'plain', look = null, worn = null, inked = [];
+const drawLooks = () => { for (const b of $('looks').children) { b.setAttribute('aria-pressed', b.value === lookId); b.removeAttribute('aria-busy'); } };
+for (const [id, name] of LOOKS) { const b = el('button', name, 'plain'); b.type = 'button'; b.value = id; b.onclick = () => pickLook(id); $('looks').append(b); }
+async function pickLook(id) {
+  const before = lookId; lookId = id; drawLooks(); const b = [...$('looks').children].find(b => b.value === id); b.setAttribute('aria-busy', 'true');
+  try {
+    const next = id === 'plain' ? null : (await import(`./looks/looks/${id}.js?v=a9fa6e32`)).default;
+    await city.ready; if (next) await city.town?.getReady(next);   // the old look stays until the new one is ready
+    if (lookId !== id) return;   // another one was tapped in the meantime
+    save('zone-look', id); look = next; dress(page.classList.contains('night'), false);
+  } catch (e) {
+    console.warn(`${id}: ${e.message}`); if (lookId !== id) return;
+    lookId = before; if (filtering) card('landmark', `${LOOKS.get(id)} can't load right now`, ['Check your internet, then tap it again.']);
+  }
+  drawLooks();
+}
+// Puts the look on, by day or at night. Its colours go over the ones in map.css. quiet: without its opening moment.
+function dress(night, quiet = true) {
+  const key = look && `${look.id} ${night}`; if (!city || key === worn) return;
+  for (const k of inked) page.style.removeProperty(k);
+  inked = Object.entries(look?.ink?.[night ? 'night' : 'day'] ?? {}).map(([k, v]) => { page.style.setProperty(k, v); return k; });
+  worn = key; city.wear(look, quiet);
 }
 async function openMap() {
-  const file = LOOK ? import('./looks/map.js?v=701b8a66') : import('./map.js?v=701b8a66'); file.catch(() => {});
+  const file = import('./looks/map.js?v=a9fa6e32'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
-  try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks); } catch { /* same as no map */ }
+  try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks, { ownGround: false }); } catch { /* same as no map */ }
   $('nomap').hidden = !!city; arrange();
   if (!city) { $('nomap').textContent = 'The map can\'t load right now. The list and alerts still work.'; page.classList.add('no-map'); page.classList.remove('full', 'away'); }
   city?.setPlaces(places);
   if (fix) city?.me(fix);
   draw();
-  if (city && LOOK) tryLook().catch(e => console.warn(`${LOOK}: ${e.message}`));
+  $('look').hidden = !city; drawLooks(); if (city && lookId !== 'plain') pickLook(lookId);
 }
 function goTo(key, spot) {
   $('find').blur();   // puts the phone's keyboard away
@@ -347,7 +358,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=701b8a66').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=a9fa6e32').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };

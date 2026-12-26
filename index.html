@@ -12,14 +12,14 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="vendor/maplibre-gl-5.24.2.css?v=701b8a66" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
-<link rel="stylesheet" href="map.css?v=701b8a66">
-<link rel="stylesheet" href="style.css?v=701b8a66">
-<link rel="stylesheet" href="mobile.css?v=701b8a66" media="not all and (min-width:1000px) and (min-height:560px)">
-<link rel="stylesheet" href="pc.css?v=701b8a66" media="(min-width:1000px) and (min-height:560px)">
-<script type="module" src="app.js?v=701b8a66"></script>
+<link rel="stylesheet" href="vendor/maplibre-gl-5.24.2.css?v=a9fa6e32" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK">
+<link rel="stylesheet" href="map.css?v=a9fa6e32">
+<link rel="stylesheet" href="style.css?v=a9fa6e32">
+<link rel="stylesheet" href="mobile.css?v=a9fa6e32" media="not all and (min-width:1000px) and (min-height:560px)">
+<link rel="stylesheet" href="pc.css?v=a9fa6e32" media="(min-width:1000px) and (min-height:560px)">
+<script type="module" src="app.js?v=a9fa6e32"></script>
 <!-- The map library comes after the app on purpose: the list and Start don't wait for it. -->
-<script defer src="vendor/maplibre-gl-5.24.2.js?v=701b8a66" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF"></script>
+<script defer src="vendor/maplibre-gl-5.24.2.js?v=a9fa6e32" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF"></script>
 </head>
 <body>
 <main>
@@ -28,7 +28,6 @@
     <p id="nomap" role="status">Loading the map…</p>
     <div id="tools" role="group" aria-label="Map view" hidden>
       <button type="button" id="follow" aria-pressed="true" aria-label="Follow me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 10.7l6.7 2.6L13.3 20z"/></svg></button>
-      <button type="button" id="town" aria-pressed="false" aria-label="Whole town"><b>Town</b></button>
       <button type="button" id="tilt" aria-pressed="true" aria-label="3D view"><b>3D</b></button>
     </div>
   </div>
@@ -71,6 +70,7 @@
           <button type="button" class="plain close">Close</button>
         </header>
         <div class="scroll">
+          <div id="look" hidden><h2 id="look-name">Look</h2><div id="looks" role="group" aria-labelledby="look-name"></div></div>
           <div class="both"><button type="button" id="all" class="plain">All</button><button type="button" id="none" class="plain">None</button><p class="small">Tap a name for its full list.</p></div>
           <ul id="legend"></ul>
           <div class="type"><span id="fly-name">Fly to events near me</span><button type="button" id="fly" class="switch" aria-labelledby="fly-name"><i></i></button></div>

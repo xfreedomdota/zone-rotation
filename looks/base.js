@@ -355,7 +355,7 @@ export class Town {
   }
   // ---------------- Looks. A look is an object, see looks/plain.js: { id, name, opening, alive, masks, ink, map, programs, prepare, before, ground, draw } ----------------
   style = null; own = null; worn = new Map(); sheets = new Map(); pinned = null; me = [0, 0]; problem = null;
-  wear(style, calm = false) { this.style = style; this.own = null; this.opened = calm ? -1e9 : performance.now(); this.map?.triggerRepaint(); }
+  wear(style, calm = false) { this.style = style; this.own = null; if (!style) this.cover(); this.opened = calm ? -1e9 : performance.now(); this.map?.triggerRepaint(); }
   // Starts making a look's programs and waits until the graphics card is done, while the picture goes on. After this, wear() doesn't freeze the phone.
   begun = new Map();
   begin(style) { if (!this.begun.has(style)) this.begun.set(style, Object.entries(style.programs ?? {}).map(([name, texts]) => [name, this.make(...texts)])); return this.begun.get(style); }
