@@ -2,10 +2,10 @@
 // Every surface works out by itself where its points are: in rows, with the same number per finger's width near and far. Coming closer, new points grow in between the old ones.
 //   ground  loose points on the land, close ones on the roads, one row along the shore, from marks the map leaves behind (see MARK in light.js)
 //   draw    an empty gap around every building > walls, roofs, landmarks: a quiet tone that hides what's behind, with points on it > trees: clouds of points > rows of points: the big wheel, the edge of an event area > the light over events
-import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, BEAM } from '../base.js?v=f2da1e28';
-import * as marina from './marina.js?v=f2da1e28';
-import { OWN, OUT, MARK, LEAVES, STREETS, numbers, points, pull, late, beams, until } from './light.js?v=f2da1e28';
-import { frames } from './wire.js?v=f2da1e28';
+import { GLSL, HEIGHT, SOLID, GROUP, EDGE, PAINT, FORM, FULL, COMMON, BEAM } from '../base.js?v=fcc0a976';
+import * as marina from './marina.js?v=fcc0a976';
+import { OWN, OUT, MARK, LEAVES, STREETS, numbers, points, pull, late, beams, until } from './light.js?v=fcc0a976';
+import { frames } from './wire.js?v=fcc0a976';
 
 const INK = {   // the colours of the look, night and day. low, high: points near the ground and at the top of a tower. fest: the points on an event, and what's behind them
   night: { empty: '#05090C', wall: '#0B151A', roof: '#101D23', low: '#4F8794', high: '#F4FBFF', land: '#3F626D', road: '#9FB6BF', fast: '#C9D6DB', shore: '#5FB3CF', tree: '#5FA386', fest: '#FFC52E', festBack: '#3A2C06' },
@@ -33,16 +33,16 @@ float spot(vec2 to, float wide) { float r = wide * .5; return clamp(r + .5 - len
 // The opening: a ring runs outwards from you, and behind it everything is there. Far away the points get fewer until there's nothing.
 uniform vec3 uEmpty, uFront; uniform vec2 uStart; uniform float uRun, uOpen;
 vec3 seen(vec3 back, vec3 ink, float on, float own, vec2 at, float q) {
-  float ahead = uOpen >= 1. ? 1e4 : uOpen * uRun - distance(at, uStart) * .25, there = smoothstep(0., 40., ahead), left = 1. - smoothstep(1.3, ${END - 0.1}, q);
+  float ahead = uOpen >= 1. ? 1e4 : uOpen * uRun - distance(at, uStart) * .25, there = smoothstep(0., 40., ahead), left = 1. - smoothstep(.9, ${END - 0.1}, q);
   return mix(mix(uEmpty, back, there * left), mix(uFront, ink, smoothstep(60., 260., ahead)), on * there * clamp((left * 1.12 - own) * 9., 0., 1.));
 }`;
-// The points on a building. z: how high, under: how far below the roof, close: how close together
+// The points on a building. z: how high, under: how far below the roof, gap: how close together, side: how much of the light from one side this wall gets, so that two walls at a corner never have the same tone
 const BUILT = `
 uniform vec3 uLow, uHigh, uFest, uFestBack; uniform float uNight; flat in vec4 vOwn; flat in ivec2 vSeed; out vec4 color;
-vec3 built(vec3 back, vec2 g, vec2 a, vec2 b, float z, float under, float gap, vec2 at, float q, float strong) {
+vec3 built(vec3 back, vec2 g, vec2 a, vec2 b, float z, float under, float gap, vec2 at, float q, float strong, float side) {
   float small = smoothstep(.45, 1.7, uPt * sqrt(min(dot(a, a), dot(b, b)))), fine = mix(1., .68, small);   // a house that's small on the screen has smaller and quieter points, closer together
   bool lit = vOwn.a > .95, place = vOwn.a > .7; Dot p = scan(g, a, b, vSeed.x, uPt * (place ? gap * .82 : gap) * fine, .62);
-  vec3 ink = mix(uLow, uHigh, clamp(z / 48., 0., 1.)); if (lit) { ink = uFest; back = uFestBack; } else if (place) { ink = vOwn.rgb; back = mix(back, vOwn.rgb, mix(.16, .12, uNight)); } else { back = mix(back, ink, .05 + .05 * step(90., under)); if (vOwn.a > .45 && under < p.gap.y * 1.3) ink = vOwn.rgb; }   // homes only have their colour in the top row
+  vec3 ink = mix(uLow, uHigh, clamp(z / 48., 0., 1.)); float up = step(90., under); back = mix(back, uLow, side * mix(.3, .2, uNight)); if (lit) { ink = uFest; back = uFestBack * (1. - .16 * side); } else if (place) { ink = vOwn.rgb; back = mix(back, vOwn.rgb, mix(mix(.2, .1, uNight), mix(.12, .16, uNight), up)); } else { back = mix(back, ink, mix(.05, .1 * uNight, up)); if (vOwn.a > .45 && under < p.gap.y * 1.3) ink = vOwn.rgb; }   // homes only have their colour in the top row
   float wide = uPt * (place ? 2.1 : 1.5) * fine * mix(.86, 1.12, p.own) * sqrt(p.part);
   return seen(back, ink, spot(p.to, wide) * (place ? 1. : strong * mix(1., .8, small)) * step(p.gap.y * .3, under), fract(p.own * 7.3), at, q);
 }`;
@@ -88,20 +88,20 @@ void main() {
 // ---------------- what stands up ----------------
 const RISE = `uniform float uFull; float left(vec2 mid) { return (uMatrix * vec4(mid, 0., 1.)).w / uFull; }`;
 const WALL = [`${GLSL}${HEIGHT}${SOLID}${GROUP}${EDGE}${PAINT}${OWN}${RISE}
-layout(location=3) in uvec4 aLong; layout(location=4) in uvec4 aNext; uniform vec3 uEye3; out vec4 vScan; out vec2 vAt; flat out float vGap; flat out vec4 vOwn; flat out ivec2 vSeed;
+layout(location=3) in uvec4 aLong; layout(location=4) in uvec4 aNext; uniform vec3 uEye3; out vec4 vScan; out vec2 vAt; flat out vec2 vGap; flat out vec4 vOwn; flat out ivec2 vSeed;
 void main() {
   Solid s = solid(aFrom.z); if (!wall(s) || left(vec2(s.look.zw)) > ${END}) { ${OUT} }
   float down = sunk(s, aFrom.z), foot = press(s.foot), high = press(s.top), z = mix(foot, high, aCorner.y); vec2 a = vec2(aFrom.xy), b = vec2(aTo.xy), d = b - a, eye = uEye3.xy - (a + b) * .5; vAt = mix(a, b, aCorner.x);
   gl_Position = uMatrix * vec4(vAt, z * down, 1.); vScan = vec4(mix(float(aLong.x), float(aNext.x), aCorner.x) / 16., z, high - z, gl_Position.w / uFull);
-  vGap = mix(6.4, 4., clamp(dot(vec2(d.y, -d.x), eye) / max(length(d) * length(eye), 1e-3), 0., 1.)); vOwn = own(s.look); vSeed = ivec2(s.look.z ^ (s.look.w << 1), 0);   // walls at a slant have the fewest points
-}`, `${GLSL}${SCAN}${BUILT} in vec4 vScan; in vec2 vAt; flat in float vGap; uniform vec3 uWall;
-void main() { color = vec4(built(uWall, vScan.xy, dFdx(vScan.xy), dFdy(vScan.xy), vScan.y, vScan.z, vGap, vAt, vScan.w, .88), 1.); }`];
+  vGap = vec2(mix(6.4, 4., clamp(dot(vec2(d.y, -d.x), eye) / max(length(d) * length(eye), 1e-3), 0., 1.)), smoothstep(-.9, .9, dot(vec2(d.y, -d.x), vec2(-.8, -.6)) / max(length(d), 1e-3))); vOwn = own(s.look); vSeed = ivec2(s.look.z ^ (s.look.w << 1), 0);   // walls at a slant have the fewest points
+}`, `${GLSL}${SCAN}${BUILT} in vec4 vScan; in vec2 vAt; flat in vec2 vGap; uniform vec3 uWall;
+void main() { color = vec4(built(uWall, vScan.xy, dFdx(vScan.xy), dFdy(vScan.xy), vScan.y, vScan.z, vGap.x, vAt, vScan.w, .88, vGap.y), 1.); }`];
 const ROOF = [`${GLSL}${HEIGHT}${SOLID}${GROUP}${PAINT}${OWN}${RISE}
 layout(location=0) in uvec4 aCorner; layout(location=1) in uvec2 aFlat; out vec4 vScan; out vec2 vAt; flat out vec4 vOwn; flat out ivec2 vSeed;
 void main() {
   Solid s = solid(aCorner.z); if (!shown(s) || left(vec2(s.look.zw)) > ${END}) { ${OUT} } float z = press(s.top + float(aCorner.w & 8191u) * .1);
   vAt = vec2(aCorner.xy); gl_Position = uMatrix * vec4(vAt, z * sunk(s, aCorner.z), 1.); vScan = vec4(vec2(aFlat) / 16., z, gl_Position.w / uFull); vOwn = own(s.look); if (vOwn.a > .45 && vOwn.a < .6) vOwn.a = 0.; vSeed = ivec2(s.look.z ^ (s.look.w << 1), 0);
-}`, `${GLSL}${SCAN}${BUILT} in vec4 vScan; in vec2 vAt; uniform vec3 uRoof; void main() { color = vec4(built(uRoof, vScan.xy, dFdx(vScan.xy), dFdy(vScan.xy), vScan.z, 99., 3.3, vAt, vScan.w, 1.), 1.); }`];
+}`, `${GLSL}${SCAN}${BUILT} in vec4 vScan; in vec2 vAt; uniform vec3 uRoof; void main() { color = vec4(built(uRoof, vScan.xy, dFdx(vScan.xy), dFdy(vScan.xy), vScan.z, 99., 3.3, vAt, vScan.w, 1., 0.), 1.); }`];
 // Landmarks: points in level rings that follow their curves. The big wheel and the spiral bridge are too thin for that, see STRING.
 const SHAPE = [`${GLSL}${HEIGHT}${FORM}${PAINT}${OWN}${RISE}
 layout(location=1) in vec4 aFace; uniform uvec4 uLook; out vec3 vPlace, vFace; out vec2 vAt; out float vFar; flat out vec4 vOwn; flat out ivec2 vSeed;
@@ -110,11 +110,11 @@ in vec3 vPlace, vFace; in vec2 vAt; in float vFar; uniform vec3 uRoof;
 void main() {
   vec3 n = normalize(vFace), a = dFdx(vPlace), b = dFdy(vPlace); vec2 side = abs(n.xy); bool top = abs(n.z) > .985;   // rows are level, only a flat roof has them across
   vec2 g = top ? vPlace.xy : side.x > side.y ? vPlace.yz : vPlace.xz, ga = top ? a.xy : side.x > side.y ? a.yz : a.xz, gb = top ? b.xy : side.x > side.y ? b.yz : b.xz;
-  color = vec4(built(uRoof, g, ga, gb, max(vPlace.z, 26.), 99., vSeed.x == 1 ? 60. : 3.1, vAt, vFar, 1.), 1.);
+  color = vec4(built(uRoof, g, ga, gb, max(vPlace.z, 26.), 99., vSeed.x == 1 ? 60. : 3.1, vAt, vFar, 1., (1. - abs(n.z)) * smoothstep(-.9, .9, dot(n.xy, vec2(-.8, -.6)))), 1.);
 }`];
-const SANDS = [`${GLSL}${HEIGHT}${marina.SANDS}${PAINT}${OWN}${RISE} out vec4 vScan; out vec2 vAt; flat out float vGap; flat out vec4 vOwn; flat out ivec2 vSeed;
-void main() { vec3 p = sands(); vec2 eye = uEye.xy - p.xy; vGap = aFace.z > .6 ? 3.3 : mix(7., 4.6, clamp(dot(aFace.xy, eye) / max(length(eye), 1e-3), 0., 1.)); vAt = uMid.xy + p.xy * 4.; gl_Position = uMatrix * vec4(vAt, p.z, 1.); vScan = vec4(aSpot.xy, p.z, gl_Position.w / uFull); vOwn = own(uLook); vSeed = ivec2(11, 0); }`, `${GLSL}${SCAN}${BUILT} in vec4 vScan; in vec2 vAt; flat in float vGap; uniform vec3 uRoof;
-void main() { color = vec4(built(uRoof, vScan.xy, dFdx(vScan.xy), dFdy(vScan.xy), vScan.z, 99., vGap, vAt, vScan.w, 1.), 1.); }`];
+const SANDS = [`${GLSL}${HEIGHT}${marina.SANDS}${PAINT}${OWN}${RISE} out vec4 vScan; out vec2 vAt; flat out vec2 vGap; flat out vec4 vOwn; flat out ivec2 vSeed;
+void main() { vec3 p = sands(); vec2 eye = uEye.xy - p.xy; vGap = vec2(aFace.z > .6 ? 3.3 : mix(6.4, 4.2, clamp(dot(aFace.xy, eye) / max(length(eye), 1e-3), 0., 1.)), (1. - abs(aFace.z)) * smoothstep(-.9, .9, dot(aFace.xy, vec2(-.8, -.6)))); vAt = uMid.xy + p.xy * 4.; gl_Position = uMatrix * vec4(vAt, p.z, 1.); vScan = vec4(aSpot.xy, p.z, gl_Position.w / uFull); vOwn = own(uLook); vSeed = ivec2(11, 0); }`, `${GLSL}${SCAN}${BUILT} in vec4 vScan; in vec2 vAt; flat in vec2 vGap; uniform vec3 uRoof;
+void main() { color = vec4(built(uRoof, vScan.xy, dFdx(vScan.xy), dFdy(vScan.xy), vScan.z, 99., vGap.x, vAt, vScan.w, 1., vGap.y), 1.); }`];
 // Trees: loose clouds you can look through. The bigger the tree is on the screen, the more points it has.
 const ROUND = `uniform vec3 uTree, uFest; uniform float uNight; flat in vec2 vSize; flat in vec4 vTint; out vec4 color;
 void main() { float a = clamp(vSize.x * .5 + .5 - length((gl_PointCoord - .5) * vSize.y), 0., 1.) * vTint.a; color = vec4(mix(mix(vec3(1.), vTint.rgb, a), vTint.rgb * a, uNight), 1.); }`;
@@ -141,7 +141,7 @@ void main() {
 }`];
 // The light over an event: points too, fewer the higher they are.
 const LAMP = [BEAM[0], `${GLSL}${SCAN} in vec2 vAt; uniform vec4 uEvent; uniform float uStrong; out vec4 color;
-void main() { vec2 g = vec2(vAt.x * 9., vAt.y * 130.); Dot p = scan(g, dFdx(g), dFdy(g), 5, uPt * 3.2, .9); float some = pow(1. - abs(vAt.x), 1.2) * pow(1. - vAt.y, 1.3) * uStrong * 1.5, a = spot(p.to, uPt * 1.7 * sqrt(p.part)) * step(p.own, some); color = vec4(uEvent.rgb * a, a); }`];
+void main() { vec2 g = vec2(vAt.x * 9., vAt.y * 130.); Dot p = scan(g, dFdx(g), dFdy(g), 5, uPt * 3.2, .9); float some = pow(1. - abs(vAt.x), 1.2) * pow(1. - vAt.y, 1.2) * uStrong * 2.2, a = spot(p.to, uPt * 1.7 * sqrt(p.part)) * step(p.own, some); color = vec4(uEvent.rgb * a, a); }`];
 
 // ---------------- things worked out once ----------------
 // For every corner: how far along the walls it is, and where it lies on the roof, turned along the longest wall. In 16ths of a metre.

@@ -1,11 +1,11 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=f2da1e28';
-import * as N from './screen-logic.js?v=f2da1e28';
-import * as C from './closures.js?v=f2da1e28';
-import { ICONS } from './labels.js?v=f2da1e28';   // the same icons as on the map
-import { slider } from './slide.js?v=f2da1e28';
-import { newest } from './fresh.js?v=f2da1e28';
+import * as Z from './logic.js?v=fcc0a976';
+import * as N from './screen-logic.js?v=fcc0a976';
+import * as C from './closures.js?v=fcc0a976';
+import { ICONS } from './labels.js?v=fcc0a976';   // the same icons as on the map
+import { slider } from './slide.js?v=fcc0a976';
+import { newest } from './fresh.js?v=fcc0a976';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -114,7 +114,7 @@ if (LOOKS.has(linked)) { save('zone-look', linked); history.replaceState(null, '
 let lookId = LOOKS.has(saved('zone-look')) ? saved('zone-look') : 'plain', look = null, worn = null, inked = [];
 const drawLooks = () => { for (const b of $('looks').children) { b.setAttribute('aria-pressed', b.value === lookId); b.removeAttribute('aria-busy'); } };
 for (const [id, name] of LOOKS) { const b = el('button', name, 'plain'); b.type = 'button'; b.value = id; b.onclick = () => pickLook(id); $('looks').append(b); }
-const fetchLook = async id => id === 'plain' ? null : (await import(`./looks/looks/${id}.js?v=f2da1e28`)).default;
+const fetchLook = async id => id === 'plain' ? null : (await import(`./looks/looks/${id}.js?v=fcc0a976`)).default;
 async function pickLook(id) {
   const before = lookId; lookId = id; drawLooks(); const b = [...$('looks').children].find(b => b.value === id); b.setAttribute('aria-busy', 'true');
   try {
@@ -136,7 +136,7 @@ function dress(night, quiet = true) {
   worn = key; city.wear(look, quiet);
 }
 async function openMap() {
-  const file = import('./map.js?v=f2da1e28'); file.catch(() => {});
+  const file = import('./map.js?v=fcc0a976'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
   try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks); } catch { /* same as no map */ }
@@ -359,7 +359,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=f2da1e28').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=fcc0a976').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };

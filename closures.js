@@ -1,6 +1,6 @@
 // Planned road closures from official notices. tools/closures.py makes closures.json from what's typed into tools/closures/.
 // Pure functions, tested in closures.test.mjs. Times in the file are Singapore time, like "2026-12-31T18:00".
-import { sgDate, fmt } from './logic.js?v=f2da1e28';
+import { sgDate, fmt } from './logic.js?v=fcc0a976';
 
 const SOON = 2 * 3600000;   // a road that closes within two hours is already drawn, but dashed (a guess)
 const time = s => /^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d$/.test(s) ? new Date(`${s}:00+08:00`) : new Date(NaN);

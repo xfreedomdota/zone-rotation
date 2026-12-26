@@ -2,7 +2,7 @@
 // and on top one long curved deck like a ship, that sticks out past the northern tower. Its places on the ground come from the real outlines in town.bin.
 //
 // How to use it in a look:
-//   import * as marina from './marina.js?v=f2da1e28';
+//   import * as marina from './marina.js?v=fcc0a976';
 //   prepare(town, gl) { marina.place(town); }          takes the old blocks away (only for the look that calls it) and puts the model on the graphics chip
 //   programs: { sands: [vertex, fragment] }            your own program. The vertex shader starts with GLSL + HEIGHT + marina.SANDS and calls sands(), like form() for the other landmarks:
 //       void main() { vec3 p = sands(); gl_Position = uMatrix * vec4(uMid.xy + p.xy * 4., p.z, 1.); ... }
@@ -13,7 +13,7 @@
 // For shadows: draw it with a program of your own into town.picture after town.cast(), with p.xy * 4. + uCast * p.z.
 // Plain data, if you'd rather build something else from it: MODEL = { at: [lng, lat], high, mesh: { at, face, spot, tris }, edges }. Metres, x = east, y = south, z = up.
 
-import { Town } from '../base.js?v=f2da1e28';
+import { Town } from '../base.js?v=fcc0a976';
 
 export const PART = { bay: 0, garden: 1, end: 2, gap: 3, hull: 4, deck: 5, pool: 6, house: 7 };   // bay: the glass front to the city, garden: the balconies on the other side, end: the narrow sides that show the A shape, gap: the inner sides
 const TOP = 193, DECK = 203, SLAB = 12;   // metres: where the towers end, the top of the deck, how thick one slab is
