@@ -1,9 +1,9 @@
 // The map: ground and roads (MapLibre with free OpenFreeMap tiles), the 3D town (town3d.js), the names (labels.js)
 // and the camera, which follows you like a car's navigation: tilted, looking the way you drive.
-import { Town, hex } from './town3d.js?v=fcc0a976';
-import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=fcc0a976';
-import { cutOut } from './edge.js?v=fcc0a976';
-import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=fcc0a976';
+import { Town, hex } from './town3d.js?v=ee58594d';
+import { Labels, rounded, smallest, EXPRESSWAYS } from './labels.js?v=ee58594d';
+import { cutOut } from './edge.js?v=ee58594d';
+import { KINDS, isOpen, keepTrying, openNow, weekMinute } from './screen-logic.js?v=ee58594d';
 
 const HOLD = 30000;                     // after a touch, the map waits this long before it follows you again
 const START = { lng: 103.8545, lat: 1.2895 };   // Marina Bay, until the phone knows where you are
@@ -369,20 +369,26 @@ export async function setupMap(box, places = [], hooks = {}, { ground = null } =
     }
     start();
   };
-  city.goTo = async ({ lng, lat, name: text, kind }) => {
+  city.goTo = async ({ lng, lat, name: text, kind, view }) => {
     const mine = ++token; stopSwoop();
     picked = { lng, lat, name: text, kind }; hold(); show();
     const found = labels?.items.find(i => i.picked);
     if (found) ({ lng, lat } = found);
-    aim = [lng, lat]; if (sliding) cut = true; else flyThere();
+    aim = view ?? [lng, lat]; if (sliding) cut = true; else flyThere();
     await wait(calm.matches ? 50 : 2300);
     if (mine === token && !sliding) aim = null;   // you're there
     return mine === token;
   };
-  let aim = null;   // where the map is flying to
+  let aim = null;   // where the map is flying to: a spot, or an area like [south, west, north, east]
   function flyThere() {
-    const there = { center: aim, zoom: 16.7, pitch: tilted ? 60 : 0, bearing: tilted ? map.getBearing() : 0, padding: inset(0.3) };
+    const there = { ...(aim.length > 2 ? around(aim) : { center: aim, zoom: 16.7, padding: inset(0.3) }), pitch: tilted ? 60 : 0, bearing: tilted ? map.getBearing() : 0 };
     calm.matches ? map.jumpTo(there) : map.flyTo({ ...there, duration: 2200, curve: 1.25, essential: true });
+  }
+  // As big as the area fits next to the list. The map may be turned, and in 3D what's near looks bigger and what's far looks flatter.
+  function around([south, west, north, east]) {
+    const turn = tilted ? map.getBearing() * Math.PI / 180 : 0, a = Math.abs(Math.cos(turn)), b = Math.abs(Math.sin(turn)), x = (east - west) * 111290, y = (north - south) * 110600, { w, h } = size(), { left, right, bottom } = labels?.cover ?? inset();
+    const metres = Math.max((x * a + y * b) * (tilted ? 1.2 : 1.05) / (w - left - right), (x * b + y * a) * (tilted ? 0.65 : 1.05) / (h - bottom));   // for one pixel
+    return { center: [(west + east) / 2, (south + north) / 2], zoom: Math.log2(78271 / metres), padding: { top: 0, bottom, left, right } };
   }
   function follow() { clearTimeout(back); following = true; aim = null; if (picked) { picked = null; show(); } tell(); }   // a name you tapped goes back to normal
   city.back = () => { stopSwoop(); follow(); settle(); };

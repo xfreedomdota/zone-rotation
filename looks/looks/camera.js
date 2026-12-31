@@ -1,6 +1,6 @@
 // What REAL and HEAT share: one table with a character for every building, the shadows of the sun as a real shadow map,
 // street lamps along the real roads, and pictures that are made once at the start (walls, roofs, tree tops, grain). Nothing is downloaded.
-import { GLSL } from '../base.js?v=fcc0a976';
+import { GLSL } from '../base.js?v=ee58594d';
 
 export const HEAD = `${GLSL}precision highp sampler2DArray; precision highp sampler2DShadow;\n`;
 export const dice = (a, b = 0) => { let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x51f15e, 0xc2b2ae35); x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12; x = Math.imul(x, 0x297a2d39); x ^= x >>> 15; return (x >>> 0) / 4294967296; };
@@ -89,9 +89,25 @@ vec4 place(uvec4 look) {
 
 /* ---------- drawing ---------- */
 
+// The town's list of wall corners once more, with two marks of our own. 4096: another house stands on this wall and goes straight on, so there's no roof edge, or a tower looks cut into slices.
+// 2048: no line of colour along the top, for the same reason or because the neighbour's roof starts right there.
+export function wallMarks(town, gl) {
+  const { count, height, lead, firstCorner } = town, list = town.data.corners.slice(), groups = new Map(), n = count.length;
+  for (let s = 0; s < n; s++) {
+    const g = s - (lead[s] || 0) & 65535, a = firstCorner[s], b = a + count[s]; if (g !== s) (groups.get(g) ?? groups.set(g, [g]).get(g)).push(s);
+    let shared = 0, area = 0; for (let i = a; i < b; i++) { if (list[i * 4 + 3] & 8192) shared++; area += list[i * 4] * list[i * 4 + 5] - list[i * 4 + 4] * list[i * 4 + 1]; }
+    if (shared && !(shared === count[s] && height[s * 2] > 10 && Math.abs(area) > 16000)) for (let i = a; i < b; i++) if (list[i * 4 + 3] & 8192) list[i * 4 + 3] |= 2048;   // a wide canopy (over 500 square metres) stands free, although the list calls all its sides shared
+  }
+  for (const all of groups.values()) for (const s of all) for (const u of all) {
+    const top = height[s * 2 + 1], foot = height[u * 2]; if (u === s || foot > top + 5 || foot <= height[s * 2] || height[u * 2 + 1] < top + 10) continue;   // u stands on s
+    const near = i => { for (let k = firstCorner[u], e = k + count[u]; k < e; k++) if (Math.abs(list[i * 4] - list[k * 4]) < 4 && Math.abs(list[i * 4 + 1] - list[k * 4 + 1]) < 4) return true; return false; };
+    for (let i = firstCorner[s], e = i + count[s], was = near(i); i < e; i++) { const now = near(i + 1); if (was && now) list[i * 4 + 3] |= 6144; was = now; }
+  }
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, list, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null); return b;
+}
 // Walls with more corners than the plain four: 2 per row, so 8 also gives a low wall around the roof.
-export function walls(town, runs, corners = 4) {
-  const { gl } = town; gl.bindVertexArray(town.v.walls); gl.bindBuffer(gl.ARRAY_BUFFER, town.b.corners); gl.disableVertexAttribArray(0);
+export function walls(town, runs, corners = 4, list = town.b.corners) {
+  const { gl } = town; gl.bindVertexArray(town.v.walls); gl.bindBuffer(gl.ARRAY_BUFFER, list); gl.disableVertexAttribArray(0);
   for (const [a, b] of runs) { const from = town.firstCorner[a] * 8; gl.vertexAttribIPointer(1, 4, gl.UNSIGNED_SHORT, 8, from); gl.vertexAttribIPointer(2, 4, gl.UNSIGNED_SHORT, 8, from + 8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, corners, town.firstCorner[b] - town.firstCorner[a]); }
   gl.enableVertexAttribArray(0);
 }

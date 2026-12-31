@@ -1,11 +1,11 @@
 // The screen around the map: today's list, the filter, alerts and your location.
 // The map itself is map.js. If it can't run, everything here still works.
-import * as Z from './logic.js?v=fcc0a976';
-import * as N from './screen-logic.js?v=fcc0a976';
-import * as C from './closures.js?v=fcc0a976';
-import { ICONS } from './labels.js?v=fcc0a976';   // the same icons as on the map
-import { slider } from './slide.js?v=fcc0a976';
-import { newest } from './fresh.js?v=fcc0a976';
+import * as Z from './logic.js?v=ee58594d';
+import * as N from './screen-logic.js?v=ee58594d';
+import * as C from './closures.js?v=ee58594d';
+import { ICONS } from './labels.js?v=ee58594d';   // the same icons as on the map
+import { slider } from './slide.js?v=ee58594d';
+import { newest } from './fresh.js?v=ee58594d';
 
 const $ = id => document.getElementById(id), page = document.documentElement;
 const CENTRE = { lat: 1.2905, lng: 103.8535 };   // used until we know where you are
@@ -114,7 +114,7 @@ if (LOOKS.has(linked)) { save('zone-look', linked); history.replaceState(null, '
 let lookId = LOOKS.has(saved('zone-look')) ? saved('zone-look') : 'plain', look = null, worn = null, inked = [];
 const drawLooks = () => { for (const b of $('looks').children) { b.setAttribute('aria-pressed', b.value === lookId); b.removeAttribute('aria-busy'); } };
 for (const [id, name] of LOOKS) { const b = el('button', name, 'plain'); b.type = 'button'; b.value = id; b.onclick = () => pickLook(id); $('looks').append(b); }
-const fetchLook = async id => id === 'plain' ? null : (await import(`./looks/looks/${id}.js?v=fcc0a976`)).default;
+const fetchLook = async id => id === 'plain' ? null : (await import(`./looks/looks/${id}.js?v=ee58594d`)).default;
 async function pickLook(id) {
   const before = lookId; lookId = id; drawLooks(); const b = [...$('looks').children].find(b => b.value === id); b.setAttribute('aria-busy', 'true');
   try {
@@ -136,7 +136,7 @@ function dress(night, quiet = true) {
   worn = key; city.wear(look, quiet);
 }
 async function openMap() {
-  const file = import('./map.js?v=fcc0a976'); file.catch(() => {});
+  const file = import('./map.js?v=ee58594d'); file.catch(() => {});
   N.keepTrying(loadPlaces);
   await pageRead; await N.keepTrying(mapLibrary);
   try { const { setupMap } = await file; city = await setupMap($('map'), places, hooks); } catch { /* same as no map */ }
@@ -186,7 +186,7 @@ function eventRow(o, t) {
 const roadRow = r => row({ key: `road|${r.id}`, mark: 'road', name: ROAD[r.type], info: [[r.text]], end: distance(r.km), spot: { lat: r.lat, lng: r.lng, name: ROAD[r.type], kind: 'road' } });
 // Planned closures from official notices, the same row in today's list, the filter's list and the next days (day: not today).
 function closureRow(n, end, day) {
-  const [name, place] = n.name.split(', '), spot = { lat: n.lat, lng: n.lng, name: day ? `Roads close ${dayName(day).replace(/^.*, /, '')}` : N.closedName(n), kind: 'road' };
+  const [name, place] = n.name.split(', '), spot = { lat: n.lat, lng: n.lng, view: n.view, name: day ? `Roads close ${dayName(day).replace(/^.*, /, '')}` : N.closedName(n), kind: 'road' };
   return row({ key: `${day ? 'week|' : ''}closed|${n.id}`, mark: 'road', name, info: [[place], [n.when, 'when'], [day ? '' : N.closedLine(n), 'more']], end, spot, then: () => showClosure(n, day) });
 }
 function group(title, rows, tag = 'h2') {
@@ -224,14 +224,15 @@ function drawWeek(day) {
 }
 function draw() {
   if (held()) return;
-  const t = now(), day = Z.sgDate(t), night = Z.isNight(t), list = Z.highlights(data.events, t), shut = closures(), date = [document.createTextNode(N.tidy(dayName(day)))];
+  const t = now(), day = Z.sgDate(t), night = Z.isNight(t), list = Z.highlights(data.events, t), shut = closures(), tapped = closed.find(n => picked?.endsWith(`closed|${n.id}`)), date = [document.createTextNode(N.tidy(dayName(day)))];
   drawnAt = me;
   page.classList.toggle('night', night); dress(night);
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(page).getPropertyValue('--sheet').trim();
   if (data.holidays[day]) date.push(' ', el('span', data.holidays[day]));
   fill($('date'), date);
   drawRain(); drawToday(list, t); drawRoads(); drawWeek(day); drawFilter(list, t);
-  city?.show({ off, night, at: +t, rain: rain().zones ?? [], closed: shut.flatMap(n => n.lines),
+  // Closed roads show from two hours before. Tapped in the list: all of them, also those that close much later.
+  city?.show({ off, night, at: +t, rain: rain().zones ?? [], closed: [...shut.filter(n => n.id !== tapped?.id).flatMap(n => n.lines), ...(tapped ? C.everyLine(tapped, t) : [])],
     roads: [...shut.filter(n => n.lines.length).map(n => ({ id: n.id, lat: n.lat, lng: n.lng, name: N.closedName(n) })), ...(freshRoads() ?? []).map(r => ({ id: r.id, lat: r.lat, lng: r.lng, name: ROAD[r.type] }))],
     // Only what's going on right now is on the map. The rest is in the list.
     events: list.filter(o => Z.ongoing(o, t)).map(o => { const p = data.places[o.place]; return { id: o.id, place: o.place, name: o.name, short: o.short, lat: p.lat, lng: p.lng, radius: p.radius, min: me ? Z.driveMin(me, p) : null }; }) });
@@ -359,7 +360,7 @@ const closures = () => C.closuresNow(closed, now());
 /* ---------- rain, from NEA. A reading is thrown away once it's 20 minutes old. ---------- */
 
 const RAIN = { light: 'Light rain', moderate: 'Moderate rain', heavy: 'Heavy rain' };
-const weatherFile = import('./weather.js?v=fcc0a976').catch(() => null);   // the app works without it
+const weatherFile = import('./weather.js?v=ee58594d').catch(() => null);   // the app works without it
 let weather = null, zoneAt = null;
 // zones: null means we don't know, which isn't the same as dry. The forecast says itself how long it lasts.
 const rain = () => !weather ? { zones: null, soon: [] } : { zones: Date.now() - weather.at < 20 * MINUTE ? weather.zones : null, soon: weather.soon.filter(z => +new Date(z.until) > Date.now()) };
